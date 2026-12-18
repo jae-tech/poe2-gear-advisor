@@ -1,0 +1,12 @@
+Item Class: Rings
+Rarity: Magic
+Virile Ruby Ring of the Whelpling
+--------
+Requires: Level 12
+--------
+Item Level: 25
+--------
++21% to Fire Resistance (implicit)
+--------
++28 to maximum Life
++12% to Fire Resistance

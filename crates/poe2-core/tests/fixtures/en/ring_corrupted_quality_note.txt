@@ -1,0 +1,20 @@
+Item Class: Rings
+Rarity: Rare
+Cursed Coil
+Prismatic Ring
+--------
+Quality: +10% (augmented)
+--------
+Requires: Level 50
+--------
+Item Level: 78
+--------
++8% to all Elemental Resistances (implicit)
+--------
++65 to maximum Life
++12% to all Elemental Resistances
++31% to Lightning Resistance
+--------
+Corrupted
+--------
+Note: ~price 5 exalted

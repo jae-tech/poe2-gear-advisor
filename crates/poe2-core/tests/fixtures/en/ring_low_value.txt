@@ -1,0 +1,14 @@
+Item Class: Rings
+Rarity: Rare
+Dull Loop
+Iron Ring
+--------
+Requires: Level 10
+--------
+Item Level: 20
+--------
+Adds 1 to 4 Physical Damage to Attacks (implicit)
+--------
++5 to Strength
++20 to Accuracy Rating
++6% to Cold Resistance

@@ -1,0 +1,18 @@
+//! POE2 Gear Advisor domain core.
+//!
+//! This crate has no Tauri, network, clipboard or file-system access. The
+//! desktop app passes it the text the player copied and shows what it returns.
+//!
+//! - [`parser`]: copied item text → [`model::Item`]
+//! - [`catalog`]: localized modifier templates → canonical stat ids
+//! - [`value`]: Item Value Engine (item on its own, no build, no price)
+
+pub mod catalog;
+pub mod model;
+pub mod parser;
+pub mod value;
+
+pub use catalog::ModCatalog;
+pub use model::Item;
+pub use parser::{parse_item, parse_item_with, ParseError};
+pub use value::{ItemValueEngine, ItemValueResult, ValueRuleSet};

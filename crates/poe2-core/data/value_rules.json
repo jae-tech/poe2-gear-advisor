@@ -1,0 +1,314 @@
+{
+  "version": "rules-0.1.0-heuristic",
+  "gameVersion": "0.4 (unverified)",
+  "leagueScope": "any",
+  "supportedSlots": [
+    "ring",
+    "amulet"
+  ],
+  "components": {
+    "quality": 0.3,
+    "effective": 0.3,
+    "synergy": 0.25,
+    "base": 0.15
+  },
+  "effectiveThreshold": 0.5,
+  "effectiveTarget": 4,
+  "defaultBaseFit": 0.5,
+  "relevantArchetypeMinScore": 50,
+  "archetypes": [
+    {
+      "id": "life_resist",
+      "labelKo": "생존·저항 중심",
+      "modWeights": {
+        "maximum_life": 1.0,
+        "fire_resistance": 0.9,
+        "cold_resistance": 0.9,
+        "lightning_resistance": 0.9,
+        "chaos_resistance": 0.7,
+        "all_elemental_resistances": 1.0,
+        "maximum_energy_shield": 0.5,
+        "armour_flat": 0.4,
+        "evasion_rating_flat": 0.4,
+        "strength": 0.3,
+        "dexterity": 0.3,
+        "intelligence": 0.3,
+        "all_attributes": 0.4
+      },
+      "baseFit": {
+        "ring": {
+          "Ruby Ring": 0.7,
+          "Sapphire Ring": 0.7,
+          "Topaz Ring": 0.7,
+          "Prismatic Ring": 0.8,
+          "Amethyst Ring": 0.7,
+          "루비 반지": 0.7,
+          "사파이어 반지": 0.7,
+          "토파즈 반지": 0.7,
+          "무지개 반지": 0.8,
+          "자수정 반지": 0.7
+        }
+      }
+    },
+    {
+      "id": "attack_physical",
+      "labelKo": "물리 공격",
+      "modWeights": {
+        "added_physical_to_attacks": 1.0,
+        "attack_speed": 0.9,
+        "accuracy_rating": 0.8,
+        "critical_hit_chance": 0.7,
+        "maximum_life": 0.6,
+        "fire_resistance": 0.5,
+        "cold_resistance": 0.5,
+        "lightning_resistance": 0.5,
+        "all_elemental_resistances": 0.5,
+        "strength": 0.5,
+        "dexterity": 0.5,
+        "all_attributes": 0.5
+      },
+      "baseFit": {
+        "ring": {
+          "Iron Ring": 0.9,
+          "Emerald Ring": 0.8,
+          "철 반지": 0.9,
+          "에메랄드 반지": 0.8
+        }
+      }
+    },
+    {
+      "id": "attack_elemental",
+      "labelKo": "원소 공격",
+      "modWeights": {
+        "added_fire_to_attacks": 1.0,
+        "added_cold_to_attacks": 1.0,
+        "added_lightning_to_attacks": 1.0,
+        "attack_speed": 0.9,
+        "accuracy_rating": 0.6,
+        "critical_hit_chance": 0.6,
+        "maximum_life": 0.6,
+        "fire_resistance": 0.5,
+        "cold_resistance": 0.5,
+        "lightning_resistance": 0.5,
+        "all_elemental_resistances": 0.5,
+        "dexterity": 0.5
+      },
+      "baseFit": {
+        "ring": {
+          "Emerald Ring": 0.8,
+          "에메랄드 반지": 0.8
+        }
+      }
+    },
+    {
+      "id": "caster",
+      "labelKo": "주문 시전",
+      "modWeights": {
+        "cast_speed": 1.0,
+        "maximum_energy_shield": 0.8,
+        "maximum_mana": 0.7,
+        "mana_regeneration": 0.7,
+        "intelligence": 0.6,
+        "critical_hit_chance": 0.6,
+        "fire_resistance": 0.5,
+        "cold_resistance": 0.5,
+        "lightning_resistance": 0.5,
+        "all_elemental_resistances": 0.5,
+        "maximum_life": 0.4
+      },
+      "baseFit": {
+        "ring": {
+          "Lazuli Ring": 0.8,
+          "Pearl Ring": 0.8,
+          "청금석 반지": 0.8,
+          "진주 반지": 0.8
+        }
+      }
+    },
+    {
+      "id": "minion_spirit",
+      "labelKo": "소환수·정신력",
+      "modWeights": {
+        "spirit": 1.0,
+        "maximum_life": 0.6,
+        "intelligence": 0.5,
+        "fire_resistance": 0.5,
+        "cold_resistance": 0.5,
+        "lightning_resistance": 0.5,
+        "all_elemental_resistances": 0.5,
+        "maximum_energy_shield": 0.5
+      },
+      "baseFit": {}
+    },
+    {
+      "id": "magic_find",
+      "labelKo": "아이템 희귀도(파밍)",
+      "modWeights": {
+        "item_rarity": 1.0,
+        "maximum_life": 0.6,
+        "fire_resistance": 0.6,
+        "cold_resistance": 0.6,
+        "lightning_resistance": 0.6,
+        "all_elemental_resistances": 0.6,
+        "chaos_resistance": 0.4
+      },
+      "baseFit": {
+        "ring": {
+          "Gold Ring": 0.9,
+          "금 반지": 0.9
+        }
+      }
+    }
+  ],
+  "synergyRules": [
+    {
+      "id": "life_plus_two_res",
+      "allOf": [
+        "maximum_life"
+      ],
+      "anyOf": [
+        "fire_resistance",
+        "cold_resistance",
+        "lightning_resistance",
+        "chaos_resistance",
+        "all_elemental_resistances"
+      ],
+      "minCount": 2,
+      "amount": 0.5,
+      "reasonKo": "생명력과 저항 2개 이상이 함께 붙은 생존 조합",
+      "archetypes": [
+        "life_resist",
+        "magic_find",
+        "minion_spirit"
+      ]
+    },
+    {
+      "id": "triple_res",
+      "anyOf": [
+        "fire_resistance",
+        "cold_resistance",
+        "lightning_resistance",
+        "chaos_resistance",
+        "all_elemental_resistances"
+      ],
+      "minCount": 3,
+      "amount": 0.4,
+      "reasonKo": "저항 옵션 3개 이상",
+      "archetypes": [
+        "life_resist",
+        "magic_find",
+        "minion_spirit"
+      ]
+    },
+    {
+      "id": "phys_attack_speed",
+      "archetypes": [
+        "attack_physical"
+      ],
+      "allOf": [
+        "added_physical_to_attacks",
+        "attack_speed"
+      ],
+      "amount": 0.5,
+      "reasonKo": "물리 피해 추가와 공격 속도 조합"
+    },
+    {
+      "id": "phys_accuracy",
+      "archetypes": [
+        "attack_physical"
+      ],
+      "allOf": [
+        "added_physical_to_attacks",
+        "accuracy_rating"
+      ],
+      "amount": 0.3,
+      "reasonKo": "물리 피해 추가와 정확도 조합"
+    },
+    {
+      "id": "ele_attack_speed",
+      "archetypes": [
+        "attack_elemental"
+      ],
+      "anyOf": [
+        "added_fire_to_attacks",
+        "added_cold_to_attacks",
+        "added_lightning_to_attacks"
+      ],
+      "minCount": 1,
+      "allOf": [
+        "attack_speed"
+      ],
+      "amount": 0.5,
+      "reasonKo": "원소 피해 추가와 공격 속도 조합"
+    },
+    {
+      "id": "caster_core",
+      "archetypes": [
+        "caster"
+      ],
+      "allOf": [
+        "cast_speed"
+      ],
+      "anyOf": [
+        "maximum_mana",
+        "mana_regeneration",
+        "maximum_energy_shield"
+      ],
+      "minCount": 1,
+      "amount": 0.5,
+      "reasonKo": "시전 속도와 마나·에너지 보호막 조합"
+    },
+    {
+      "id": "rarity_with_defence",
+      "archetypes": [
+        "magic_find"
+      ],
+      "allOf": [
+        "item_rarity"
+      ],
+      "anyOf": [
+        "maximum_life",
+        "fire_resistance",
+        "cold_resistance",
+        "lightning_resistance",
+        "chaos_resistance",
+        "all_elemental_resistances"
+      ],
+      "minCount": 2,
+      "amount": 0.5,
+      "reasonKo": "아이템 희귀도와 생존 옵션을 함께 갖춤"
+    },
+    {
+      "id": "spirit_life",
+      "archetypes": [
+        "minion_spirit"
+      ],
+      "allOf": [
+        "spirit",
+        "maximum_life"
+      ],
+      "amount": 0.4,
+      "reasonKo": "정신력과 생명력 조합"
+    }
+  ],
+  "conflictRules": [
+    {
+      "id": "attack_vs_cast",
+      "anyOf": [
+        "added_physical_to_attacks",
+        "added_fire_to_attacks",
+        "added_cold_to_attacks",
+        "added_lightning_to_attacks",
+        "attack_speed"
+      ],
+      "minCount": 1,
+      "allOf": [
+        "cast_speed"
+      ],
+      "amount": 0.3,
+      "reasonKo": "공격 옵션과 시전 속도가 섞여 한 빌드에서 모두 쓰기 어려움"
+    }
+  ],
+  "provenance": "기획서 v0.8의 초기 점수 규칙 가설(30/30/25/15). 가중치·기준값·베이스 적합도는 수동 휴리스틱이며 시장 수요 데이터가 아님. 검증 샘플 30개 이상 리뷰 후 조정. 한국어 베이스 이름은 임시 번역이며 실제 클라이언트 표기 확인 필요.",
+  "heuristic": true
+}

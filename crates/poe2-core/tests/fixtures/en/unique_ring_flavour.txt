@@ -1,0 +1,15 @@
+Item Class: Rings
+Rarity: Unique
+Blackheart
+Iron Ring
+--------
+Requires: Level 8
+--------
+Item Level: 50
+--------
+Adds 1 to 4 Physical Damage to Attacks (implicit)
+--------
++4% to Chaos Resistance
+Adds 3 to 5 Physical Damage to Attacks
+--------
+Fear is the heart of darkness.

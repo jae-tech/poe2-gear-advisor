@@ -1,0 +1,16 @@
+Item Class: Rings
+Rarity: Rare
+Grim Coil
+Iron Ring
+--------
+Requires: Level 60
+--------
+Item Level: 79
+--------
+Adds 1 to 4 Physical Damage to Attacks (implicit)
+--------
+Adds 8 to 14 Physical Damage to Attacks
++260 to Accuracy Rating
++48 to maximum Life
++18% to Lightning Resistance
++21 to Dexterity

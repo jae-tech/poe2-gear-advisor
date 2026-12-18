@@ -1,0 +1,17 @@
+Item Class: Amulets
+Rarity: Rare
+Mind Charm
+Lapis Amulet
+--------
+Requires: Level 64
+--------
+Item Level: 80
+--------
++24 to Intelligence (implicit)
+--------
++42 to maximum Energy Shield
++71 to maximum Mana
+11% increased Cast Speed
++26 to Intelligence
+28% increased Critical Hit Chance
++19% to Cold Resistance

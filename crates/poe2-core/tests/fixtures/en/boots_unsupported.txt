@@ -1,0 +1,14 @@
+Item Class: Boots
+Rarity: Rare
+Gale Stride
+Leatherplate Boots
+--------
+Armour: 120
+Evasion Rating: 110
+--------
+Requires: Level 45, 30 Str, 30 Dex
+--------
+Item Level: 72
+--------
++60 to maximum Life
++30% to Fire Resistance

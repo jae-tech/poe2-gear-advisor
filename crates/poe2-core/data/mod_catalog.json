@@ -1,0 +1,627 @@
+{
+  "version": "catalog-0.1.0",
+  "gameVersion": "0.4 (unverified)",
+  "provisionalKo": true,
+  "mods": [
+    {
+      "canonicalStatId": "maximum_life",
+      "templates": {
+        "en": [
+          "+# to maximum Life"
+        ],
+        "ko": [
+          "최대 생명력 +#"
+        ]
+      },
+      "applicableSlots": [
+        "ring",
+        "amulet",
+        "body",
+        "helmet",
+        "gloves",
+        "boots",
+        "belt",
+        "shield"
+      ],
+      "tags": [
+        "life",
+        "defence"
+      ],
+      "polarity": "positive",
+      "referenceMax": 100,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "maximum_mana",
+      "templates": {
+        "en": [
+          "+# to maximum Mana"
+        ],
+        "ko": [
+          "최대 마나 +#"
+        ]
+      },
+      "applicableSlots": [
+        "ring",
+        "amulet",
+        "helmet",
+        "gloves",
+        "boots",
+        "belt"
+      ],
+      "tags": [
+        "mana",
+        "caster"
+      ],
+      "polarity": "positive",
+      "referenceMax": 100,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "maximum_energy_shield",
+      "templates": {
+        "en": [
+          "+# to maximum Energy Shield"
+        ],
+        "ko": [
+          "최대 에너지 보호막 +#"
+        ]
+      },
+      "applicableSlots": [
+        "ring",
+        "amulet",
+        "body",
+        "helmet",
+        "gloves",
+        "boots",
+        "shield"
+      ],
+      "tags": [
+        "energy_shield",
+        "defence",
+        "caster"
+      ],
+      "polarity": "positive",
+      "referenceMax": 50,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "fire_resistance",
+      "templates": {
+        "en": [
+          "+#% to Fire Resistance"
+        ],
+        "ko": [
+          "화염 저항 +#%"
+        ]
+      },
+      "applicableSlots": [
+        "ring",
+        "amulet",
+        "body",
+        "helmet",
+        "gloves",
+        "boots",
+        "belt",
+        "shield"
+      ],
+      "tags": [
+        "resistance",
+        "elemental",
+        "fire",
+        "defence"
+      ],
+      "polarity": "positive",
+      "referenceMax": 40,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "cold_resistance",
+      "templates": {
+        "en": [
+          "+#% to Cold Resistance"
+        ],
+        "ko": [
+          "냉기 저항 +#%"
+        ]
+      },
+      "applicableSlots": [
+        "ring",
+        "amulet",
+        "body",
+        "helmet",
+        "gloves",
+        "boots",
+        "belt",
+        "shield"
+      ],
+      "tags": [
+        "resistance",
+        "elemental",
+        "cold",
+        "defence"
+      ],
+      "polarity": "positive",
+      "referenceMax": 40,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "lightning_resistance",
+      "templates": {
+        "en": [
+          "+#% to Lightning Resistance"
+        ],
+        "ko": [
+          "번개 저항 +#%"
+        ]
+      },
+      "applicableSlots": [
+        "ring",
+        "amulet",
+        "body",
+        "helmet",
+        "gloves",
+        "boots",
+        "belt",
+        "shield"
+      ],
+      "tags": [
+        "resistance",
+        "elemental",
+        "lightning",
+        "defence"
+      ],
+      "polarity": "positive",
+      "referenceMax": 40,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "chaos_resistance",
+      "templates": {
+        "en": [
+          "+#% to Chaos Resistance"
+        ],
+        "ko": [
+          "카오스 저항 +#%"
+        ]
+      },
+      "applicableSlots": [
+        "ring",
+        "amulet",
+        "body",
+        "helmet",
+        "gloves",
+        "boots",
+        "belt",
+        "shield"
+      ],
+      "tags": [
+        "resistance",
+        "chaos",
+        "defence"
+      ],
+      "polarity": "positive",
+      "referenceMax": 25,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "all_elemental_resistances",
+      "templates": {
+        "en": [
+          "+#% to all Elemental Resistances"
+        ],
+        "ko": [
+          "모든 원소 저항 +#%"
+        ]
+      },
+      "applicableSlots": [
+        "ring",
+        "amulet"
+      ],
+      "tags": [
+        "resistance",
+        "elemental",
+        "defence"
+      ],
+      "polarity": "positive",
+      "referenceMax": 15,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "strength",
+      "templates": {
+        "en": [
+          "+# to Strength"
+        ],
+        "ko": [
+          "힘 +#"
+        ]
+      },
+      "applicableSlots": [
+        "ring",
+        "amulet",
+        "belt",
+        "gloves",
+        "helmet"
+      ],
+      "tags": [
+        "attribute",
+        "strength"
+      ],
+      "polarity": "positive",
+      "referenceMax": 30,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "dexterity",
+      "templates": {
+        "en": [
+          "+# to Dexterity"
+        ],
+        "ko": [
+          "민첩 +#"
+        ]
+      },
+      "applicableSlots": [
+        "ring",
+        "amulet",
+        "gloves",
+        "boots"
+      ],
+      "tags": [
+        "attribute",
+        "dexterity"
+      ],
+      "polarity": "positive",
+      "referenceMax": 30,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "intelligence",
+      "templates": {
+        "en": [
+          "+# to Intelligence"
+        ],
+        "ko": [
+          "지능 +#"
+        ]
+      },
+      "applicableSlots": [
+        "ring",
+        "amulet",
+        "helmet",
+        "gloves"
+      ],
+      "tags": [
+        "attribute",
+        "intelligence"
+      ],
+      "polarity": "positive",
+      "referenceMax": 30,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "all_attributes",
+      "templates": {
+        "en": [
+          "+# to all Attributes"
+        ],
+        "ko": [
+          "모든 능력치 +#"
+        ]
+      },
+      "applicableSlots": [
+        "amulet"
+      ],
+      "tags": [
+        "attribute"
+      ],
+      "polarity": "positive",
+      "referenceMax": 15,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "accuracy_rating",
+      "templates": {
+        "en": [
+          "+# to Accuracy Rating"
+        ],
+        "ko": [
+          "정확도 +#"
+        ]
+      },
+      "applicableSlots": [
+        "ring",
+        "amulet",
+        "gloves",
+        "helmet"
+      ],
+      "tags": [
+        "attack",
+        "accuracy"
+      ],
+      "polarity": "positive",
+      "referenceMax": 300,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "item_rarity",
+      "templates": {
+        "en": [
+          "#% increased Rarity of Items found"
+        ],
+        "ko": [
+          "발견 아이템 희귀도 #% 증가"
+        ]
+      },
+      "applicableSlots": [
+        "ring",
+        "amulet",
+        "helmet",
+        "boots",
+        "gloves"
+      ],
+      "tags": [
+        "utility",
+        "rarity"
+      ],
+      "polarity": "positive",
+      "referenceMax": 25,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "attack_speed",
+      "templates": {
+        "en": [
+          "#% increased Attack Speed"
+        ],
+        "ko": [
+          "공격 속도 #% 증가"
+        ]
+      },
+      "applicableSlots": [
+        "ring",
+        "gloves"
+      ],
+      "tags": [
+        "attack",
+        "speed"
+      ],
+      "polarity": "positive",
+      "referenceMax": 8,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "cast_speed",
+      "templates": {
+        "en": [
+          "#% increased Cast Speed"
+        ],
+        "ko": [
+          "시전 속도 #% 증가"
+        ]
+      },
+      "applicableSlots": [
+        "ring",
+        "amulet"
+      ],
+      "tags": [
+        "caster",
+        "speed"
+      ],
+      "polarity": "positive",
+      "referenceMax": 12,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "added_physical_to_attacks",
+      "templates": {
+        "en": [
+          "Adds # to # Physical Damage to Attacks"
+        ],
+        "ko": [
+          "공격에 물리 피해 #~# 추가"
+        ]
+      },
+      "applicableSlots": [
+        "ring",
+        "gloves",
+        "quiver"
+      ],
+      "tags": [
+        "attack",
+        "damage",
+        "physical"
+      ],
+      "polarity": "positive",
+      "referenceMax": 12,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "added_fire_to_attacks",
+      "templates": {
+        "en": [
+          "Adds # to # Fire Damage to Attacks"
+        ],
+        "ko": [
+          "공격에 화염 피해 #~# 추가"
+        ]
+      },
+      "applicableSlots": [
+        "ring",
+        "gloves",
+        "quiver"
+      ],
+      "tags": [
+        "attack",
+        "damage",
+        "elemental",
+        "fire"
+      ],
+      "polarity": "positive",
+      "referenceMax": 20,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "added_cold_to_attacks",
+      "templates": {
+        "en": [
+          "Adds # to # Cold Damage to Attacks"
+        ],
+        "ko": [
+          "공격에 냉기 피해 #~# 추가"
+        ]
+      },
+      "applicableSlots": [
+        "ring",
+        "gloves",
+        "quiver"
+      ],
+      "tags": [
+        "attack",
+        "damage",
+        "elemental",
+        "cold"
+      ],
+      "polarity": "positive",
+      "referenceMax": 18,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "added_lightning_to_attacks",
+      "templates": {
+        "en": [
+          "Adds # to # Lightning Damage to Attacks"
+        ],
+        "ko": [
+          "공격에 번개 피해 #~# 추가"
+        ]
+      },
+      "applicableSlots": [
+        "ring",
+        "gloves",
+        "quiver"
+      ],
+      "tags": [
+        "attack",
+        "damage",
+        "elemental",
+        "lightning"
+      ],
+      "polarity": "positive",
+      "referenceMax": 25,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "mana_regeneration",
+      "templates": {
+        "en": [
+          "#% increased Mana Regeneration Rate"
+        ],
+        "ko": [
+          "마나 재생 속도 #% 증가"
+        ]
+      },
+      "applicableSlots": [
+        "ring",
+        "amulet"
+      ],
+      "tags": [
+        "mana",
+        "caster"
+      ],
+      "polarity": "positive",
+      "referenceMax": 50,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "spirit",
+      "templates": {
+        "en": [
+          "+# to Spirit"
+        ],
+        "ko": [
+          "정신력 +#"
+        ]
+      },
+      "applicableSlots": [
+        "amulet",
+        "body",
+        "sceptre"
+      ],
+      "tags": [
+        "spirit",
+        "minion"
+      ],
+      "polarity": "positive",
+      "referenceMax": 50,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "critical_hit_chance",
+      "templates": {
+        "en": [
+          "#% increased Critical Hit Chance"
+        ],
+        "ko": [
+          "치명타 확률 #% 증가"
+        ]
+      },
+      "applicableSlots": [
+        "amulet",
+        "quiver"
+      ],
+      "tags": [
+        "crit",
+        "damage"
+      ],
+      "polarity": "positive",
+      "referenceMax": 30,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "evasion_rating_flat",
+      "templates": {
+        "en": [
+          "+# to Evasion Rating"
+        ],
+        "ko": [
+          "회피 +#"
+        ]
+      },
+      "applicableSlots": [
+        "ring",
+        "amulet"
+      ],
+      "tags": [
+        "evasion",
+        "defence"
+      ],
+      "polarity": "positive",
+      "referenceMax": 150,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "armour_flat",
+      "templates": {
+        "en": [
+          "+# to Armour"
+        ],
+        "ko": [
+          "방어도 +#"
+        ]
+      },
+      "applicableSlots": [
+        "ring",
+        "amulet"
+      ],
+      "tags": [
+        "armour",
+        "defence"
+      ],
+      "polarity": "positive",
+      "referenceMax": 150,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    }
+  ]
+}
