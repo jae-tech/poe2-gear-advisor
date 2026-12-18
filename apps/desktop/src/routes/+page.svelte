@@ -53,6 +53,7 @@
 
 <main>
   <h1>POE2 Gear Advisor <span class="muted small">개발 빌드</span></h1>
+  <p><a href="/builds">빌드·장비 설정 →</a></p>
 
   <section class="panel">
     <h2>런처 / 오버레이 상태</h2>

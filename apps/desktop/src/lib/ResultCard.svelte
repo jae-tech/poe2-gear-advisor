@@ -11,6 +11,11 @@
   } as const;
   const confLabel = { low: '낮음', medium: '중간', high: '높음' } as const;
 
+  const v = $derived(data.verdict);
+  const methodLabel = {
+    salvageBench: '회수 작업대(퀄리티·룬 홈 있음)',
+    disenchant: '마법사 상인 분해'
+  } as const;
   const r = $derived(data.result);
   const item = $derived(data.item);
 </script>
@@ -28,6 +33,34 @@
       <span class="s">{r.score !== null ? r.score.toFixed(1) : '점수 없음'}</span>
     </div>
   </header>
+
+  <div class="verdict verdict-{v.kind}">
+    <div class="vhead">
+      <strong>{v.labelKo}{v.slot ? ` → ${v.slot}` : ''}</strong>
+      {#if v.salvageMethod}<span class="muted small">{methodLabel[v.salvageMethod]}</span>{/if}
+    </div>
+    <ul>{#each v.reasons as reason}<li>{reason}</li>{/each}</ul>
+  </div>
+
+  {#if data.comparisons.some((c) => c.compatible && c.rawDelta.length)}
+    <details>
+      <summary>장비 비교</summary>
+      {#each data.comparisons.filter((c) => c.compatible) as c}
+        <div class="cmp">
+          <strong>{c.slot}</strong>
+          {#if c.score !== null}<span class="muted">점수 {c.score >= 0 ? '+' : ''}{c.score.toFixed(2)}</span>{/if}
+          <ul>
+            {#each c.rawDelta as d}
+              <li class:neg={d.delta < 0}>
+                {d.canonicalStatId}: {d.before} → {d.after} ({d.delta >= 0 ? '+' : ''}{+d.delta.toFixed(1)})
+              </li>
+            {/each}
+            {#each c.targetWarnings as w}<li class="neg">⚠ {w.message}</li>{/each}
+          </ul>
+        </div>
+      {/each}
+    </details>
+  {/if}
 
   <div class="row">
     <span class="tag">{actionLabel[r.suggestedAction]}</span>
@@ -97,4 +130,14 @@
   .meta { color: var(--muted); font-size: 12px; white-space: nowrap; }
   .reasons { color: var(--muted); font-size: 13px; }
   .small { font-size: 12px; }
+  .verdict { border-left: 4px solid var(--line); background: #232830; padding: 8px 10px; border-radius: 4px; }
+  .verdict .vhead { display: flex; justify-content: space-between; gap: 8px; font-size: 16px; }
+  .verdict ul { margin-top: 4px; font-size: 13px; color: var(--muted); }
+  .verdict-equip { border-color: var(--good); }
+  .verdict-equipCaution { border-color: var(--warn); }
+  .verdict-sell { border-color: var(--accent); }
+  .verdict-keep { border-color: #6aa7e0; }
+  .verdict-salvage { border-color: var(--bad); }
+  .cmp { margin: 6px 0; }
+  .neg { color: var(--bad); }
 </style>

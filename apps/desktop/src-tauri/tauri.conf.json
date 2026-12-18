@@ -23,7 +23,7 @@
         "title": "POE2 Gear Advisor Overlay",
         "url": "/overlay",
         "width": 420,
-        "height": 520,
+        "height": 680,
         "x": 40,
         "y": 80,
         "visible": false,

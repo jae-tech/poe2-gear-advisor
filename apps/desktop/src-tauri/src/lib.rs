@@ -3,9 +3,15 @@
 
 mod state;
 
-use poe2_core::{parse_item, Item, ItemValueEngine, ItemValueResult};
+use poe2_core::compare::BuildProfile;
+use poe2_core::{
+    compare_all_slots, decide, parse_item, ComparisonResult, Item, ItemValueEngine,
+    ItemValueResult, Verdict, VerdictContext,
+};
 use serde::Serialize;
 use state::{AppState, AppStatus, DEFAULT_HOTKEY};
+use std::collections::BTreeMap;
+use std::sync::{Mutex, OnceLock};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, State};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
@@ -14,6 +20,31 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 struct Assessment {
     item: Item,
     result: ItemValueResult,
+    comparisons: Vec<ComparisonResult>,
+    verdict: Verdict,
+}
+
+/// The player's build profile and registered equipment (saved to disk).
+struct ProfileState(Mutex<BuildProfile>);
+
+fn engine() -> &'static ItemValueEngine {
+    static ENGINE: OnceLock<ItemValueEngine> = OnceLock::new();
+    ENGINE.get_or_init(ItemValueEngine::default)
+}
+
+/// With no weights of its own, a profile uses its archetype's weights.
+fn effective_profile(profile: &BuildProfile) -> BuildProfile {
+    let mut p = profile.clone();
+    if p.weights.is_empty() {
+        if let Some(a) = p
+            .archetype
+            .as_ref()
+            .and_then(|id| engine().rules.archetypes.iter().find(|a| &a.id == id))
+        {
+            p.weights = a.mod_weights.clone();
+        }
+    }
+    p
 }
 
 #[derive(Serialize)]
@@ -56,10 +87,30 @@ const SAMPLES: &[(&str, &str, &str)] = &[
     ),
 ];
 
-fn assess(text: &str) -> Result<Assessment, String> {
+fn assess(text: &str, profile: &BuildProfile) -> Result<Assessment, String> {
     let item = parse_item(text).map_err(|e| e.to_string())?;
-    let result = ItemValueEngine::default().assess(&item);
-    Ok(Assessment { item, result })
+    let engine = engine();
+    let result = engine.assess(&item);
+    let profile = effective_profile(profile);
+    let comparisons = if profile.equipment.is_empty() && profile.weights.is_empty() {
+        Vec::new()
+    } else {
+        compare_all_slots(&profile, &item, &engine.catalog)
+    };
+    let verdict = decide(
+        &item,
+        &result,
+        &VerdictContext {
+            profile_archetype: profile.archetype.as_deref(),
+            comparisons: &comparisons,
+        },
+    );
+    Ok(Assessment {
+        item,
+        result,
+        comparisons,
+        verdict,
+    })
 }
 
 fn notify_status(app: &AppHandle) {
@@ -67,8 +118,143 @@ fn notify_status(app: &AppHandle) {
 }
 
 #[tauri::command]
-fn assess_text(text: String) -> Result<Assessment, String> {
-    assess(&text)
+fn assess_text(text: String, profile: State<ProfileState>) -> Result<Assessment, String> {
+    let p = profile.0.lock().unwrap().clone();
+    assess(&text, &p)
+}
+
+const PROFILE_FILE: &str = "build_profile.json";
+
+fn profile_path(app: &AppHandle) -> Option<std::path::PathBuf> {
+    app.path()
+        .app_config_dir()
+        .ok()
+        .map(|d| d.join(PROFILE_FILE))
+}
+
+fn save_profile_file(app: &AppHandle, profile: &BuildProfile) -> Result<(), String> {
+    let path = profile_path(app).ok_or("설정 폴더를 찾을 수 없습니다")?;
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    let json = serde_json::to_string_pretty(profile).map_err(|e| e.to_string())?;
+    std::fs::write(path, json).map_err(|e| e.to_string())
+}
+
+fn load_profile_file(app: &AppHandle) -> BuildProfile {
+    profile_path(app)
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_else(|| BuildProfile {
+            id: "default".into(),
+            name: "내 빌드".into(),
+            ..Default::default()
+        })
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ArchetypeInfo {
+    id: String,
+    label_ko: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct StatInfo {
+    id: String,
+    example_ko: String,
+}
+
+#[tauri::command]
+fn list_archetypes() -> Vec<ArchetypeInfo> {
+    engine()
+        .rules
+        .archetypes
+        .iter()
+        .map(|a| ArchetypeInfo {
+            id: a.id.clone(),
+            label_ko: a.label_ko.clone(),
+        })
+        .collect()
+}
+
+#[tauri::command]
+fn list_stats() -> Vec<StatInfo> {
+    engine()
+        .catalog
+        .mods
+        .iter()
+        .map(|m| StatInfo {
+            id: m.canonical_stat_id.clone(),
+            example_ko: m.templates.ko.first().cloned().unwrap_or_default(),
+        })
+        .collect()
+}
+
+#[tauri::command]
+fn archetype_weights(id: String) -> BTreeMap<String, f64> {
+    engine()
+        .rules
+        .archetypes
+        .iter()
+        .find(|a| a.id == id)
+        .map(|a| a.mod_weights.clone())
+        .unwrap_or_default()
+}
+
+#[tauri::command]
+fn get_profile(profile: State<ProfileState>) -> BuildProfile {
+    profile.0.lock().unwrap().clone()
+}
+
+#[tauri::command]
+fn save_profile_settings(
+    app: AppHandle,
+    profile: State<ProfileState>,
+    archetype: Option<String>,
+    weights: BTreeMap<String, f64>,
+    thresholds: BTreeMap<String, f64>,
+) -> Result<BuildProfile, String> {
+    let mut p = profile.0.lock().unwrap();
+    p.archetype = archetype.filter(|a| !a.is_empty());
+    p.weights = weights.into_iter().filter(|(_, w)| *w > 0.0).collect();
+    p.thresholds = thresholds.into_iter().filter(|(_, t)| *t > 0.0).collect();
+    save_profile_file(&app, &p)?;
+    Ok(p.clone())
+}
+
+#[tauri::command]
+fn set_equipment(
+    app: AppHandle,
+    profile: State<ProfileState>,
+    slot: String,
+    text: String,
+) -> Result<BuildProfile, String> {
+    let item = parse_item(&text).map_err(|e| e.to_string())?;
+    let group = poe2_core::compare::slot_group(&slot);
+    if item.slot.as_deref() != Some(group) {
+        return Err(format!(
+            "이 아이템({})은 '{slot}' 슬롯에 등록할 수 없습니다.",
+            item.item_class.as_deref().unwrap_or("알 수 없는 종류")
+        ));
+    }
+    let mut p = profile.0.lock().unwrap();
+    p.equipment.insert(slot, item);
+    save_profile_file(&app, &p)?;
+    Ok(p.clone())
+}
+
+#[tauri::command]
+fn clear_equipment(
+    app: AppHandle,
+    profile: State<ProfileState>,
+    slot: String,
+) -> Result<BuildProfile, String> {
+    let mut p = profile.0.lock().unwrap();
+    p.equipment.remove(&slot);
+    save_profile_file(&app, &p)?;
+    Ok(p.clone())
 }
 
 #[tauri::command]
@@ -231,7 +417,8 @@ fn watch_clipboard(app: AppHandle) {
             }
             s.last_clipboard = Some(text.clone());
         }
-        if let Ok(assessment) = assess(&text) {
+        let profile = app.state::<ProfileState>().0.lock().unwrap().clone();
+        if let Ok(assessment) = assess(&text, &profile) {
             let _ = app.emit_to("overlay", "overlay:result", &assessment);
         }
     });
@@ -248,7 +435,8 @@ fn on_hotkey(app: &AppHandle) {
         Err(_) => return,
     };
     // Not an item (or empty): do nothing, show nothing.
-    let Ok(assessment) = assess(&text) else {
+    let profile = app.state::<ProfileState>().0.lock().unwrap().clone();
+    let Ok(assessment) = assess(&text, &profile) else {
         return;
     };
     if let Some(w) = app.get_webview_window("overlay") {
@@ -270,6 +458,7 @@ pub fn run() {
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(AppState::new())
+        .manage(ProfileState(Mutex::new(BuildProfile::default())))
         .setup(|app| {
             let handle = app.handle().clone();
             let registered = app
@@ -283,6 +472,7 @@ pub fn run() {
                 .is_ok();
             app.state::<AppState>().0.lock().unwrap().hotkey_registered = registered;
             restore_overlay_position(app.handle());
+            *app.state::<ProfileState>().0.lock().unwrap() = load_profile_file(app.handle());
             watch_clipboard(app.handle().clone());
             Ok(())
         })
@@ -292,10 +482,70 @@ pub fn run() {
             set_mock_game,
             set_manual_ready,
             set_auto_refresh,
+            list_archetypes,
+            list_stats,
+            archetype_weights,
+            get_profile,
+            save_profile_settings,
+            set_equipment,
+            clear_equipment,
             list_samples,
             copy_sample,
             hide_overlay
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use poe2_core::VerdictKind;
+
+    const LOW: &str =
+        include_str!("../../../../crates/poe2-core/tests/fixtures/en/ring_low_value.txt");
+    const GOOD: &str =
+        include_str!("../../../../crates/poe2-core/tests/fixtures/en/ring_life_res_rare.txt");
+
+    fn profile_with_ring(text: &str) -> BuildProfile {
+        let mut p = BuildProfile {
+            archetype: Some("life_resist".into()),
+            ..Default::default()
+        };
+        p.equipment
+            .insert("ring1".into(), parse_item(text).unwrap());
+        p
+    }
+
+    #[test]
+    fn archetype_weights_are_used_when_profile_has_none() {
+        let p = effective_profile(&profile_with_ring(LOW));
+        assert!(p.weights.contains_key("maximum_life"));
+    }
+
+    #[test]
+    fn own_weights_win_over_archetype() {
+        let mut p = profile_with_ring(LOW);
+        p.weights.insert("strength".into(), 1.0);
+        assert_eq!(effective_profile(&p).weights.len(), 1);
+    }
+
+    #[test]
+    fn good_ring_beats_weak_equipped_ring() {
+        let a = assess(GOOD, &profile_with_ring(LOW)).unwrap();
+        assert_eq!(a.verdict.kind, VerdictKind::Equip);
+        assert_eq!(a.comparisons.len(), 2);
+    }
+
+    #[test]
+    fn empty_profile_still_gives_a_verdict() {
+        let a = assess(LOW, &BuildProfile::default()).unwrap();
+        assert!(a.comparisons.is_empty());
+        assert_eq!(a.verdict.kind, VerdictKind::Salvage);
+    }
+
+    #[test]
+    fn non_item_text_is_an_error() {
+        assert!(assess("hello", &BuildProfile::default()).is_err());
+    }
 }

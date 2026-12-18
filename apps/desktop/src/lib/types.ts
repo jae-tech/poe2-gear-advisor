@@ -63,9 +63,63 @@ export interface ItemValueResult {
   marketNote: string;
 }
 
+export type VerdictKind = 'equip' | 'equipCaution' | 'sell' | 'salvage' | 'keep' | 'hold';
+
+export interface Verdict {
+  kind: VerdictKind;
+  labelKo: string;
+  slot: string | null;
+  salvageMethod: 'salvageBench' | 'disenchant' | null;
+  confidence: Confidence;
+  reasons: string[];
+}
+
+export interface StatDelta {
+  canonicalStatId: string;
+  before: number;
+  after: number;
+  delta: number;
+}
+
+export interface TargetWarning {
+  canonicalStatId: string;
+  message: string;
+}
+
+export interface ComparisonResult {
+  slot: string;
+  compatible: boolean;
+  rawDelta: StatDelta[];
+  targetWarnings: TargetWarning[];
+  score: number | null;
+  reasons: string[];
+  unsupported: string[];
+}
+
 export interface Assessment {
   item: Item;
   result: ItemValueResult;
+  comparisons: ComparisonResult[];
+  verdict: Verdict;
+}
+
+export interface BuildProfile {
+  id: string;
+  name: string;
+  archetype: string | null;
+  weights: Record<string, number>;
+  thresholds: Record<string, number>;
+  equipment: Record<string, Item>;
+}
+
+export interface ArchetypeInfo {
+  id: string;
+  labelKo: string;
+}
+
+export interface StatInfo {
+  id: string;
+  exampleKo: string;
 }
 
 export interface AppStatus {

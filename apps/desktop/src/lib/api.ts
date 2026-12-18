@@ -1,5 +1,12 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { Assessment, AppStatus, SampleInfo } from './types';
+import type {
+  Assessment,
+  AppStatus,
+  ArchetypeInfo,
+  BuildProfile,
+  SampleInfo,
+  StatInfo
+} from './types';
 
 export const assessText = (text: string) => invoke<Assessment>('assess_text', { text });
 export const getStatus = () => invoke<AppStatus>('get_status');
@@ -9,3 +16,17 @@ export const setAutoRefresh = (enabled: boolean) => invoke<AppStatus>('set_auto_
 export const listSamples = () => invoke<SampleInfo[]>('list_samples');
 export const copySample = (id: string) => invoke<void>('copy_sample', { id });
 export const hideOverlay = () => invoke<void>('hide_overlay');
+
+export const getProfile = () => invoke<BuildProfile>('get_profile');
+export const listArchetypes = () => invoke<ArchetypeInfo[]>('list_archetypes');
+export const listStats = () => invoke<StatInfo[]>('list_stats');
+export const archetypeWeights = (id: string) =>
+  invoke<Record<string, number>>('archetype_weights', { id });
+export const saveProfileSettings = (
+  archetype: string | null,
+  weights: Record<string, number>,
+  thresholds: Record<string, number>
+) => invoke<BuildProfile>('save_profile_settings', { archetype, weights, thresholds });
+export const setEquipment = (slot: string, text: string) =>
+  invoke<BuildProfile>('set_equipment', { slot, text });
+export const clearEquipment = (slot: string) => invoke<BuildProfile>('clear_equipment', { slot });
