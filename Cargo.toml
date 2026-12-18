@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/poe2-core", "crates/poe2-llm", "apps/desktop/src-tauri"]
+members = ["crates/poe2-core", "crates/poe2-llm", "crates/poe2-market", "apps/desktop/src-tauri"]
 
 [workspace.package]
 edition = "2021"
