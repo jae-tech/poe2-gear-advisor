@@ -5,6 +5,9 @@
   import {
     assessText,
     copySample,
+    findGameProcesses,
+    openOfficialPage,
+    saveLauncherSettings,
     getStatus,
     listSamples,
     setAutoRefresh,
@@ -19,13 +22,47 @@
   let assessment = $state<Assessment | null>(null);
   let error = $state<string | null>(null);
   let notice = $state<string | null>(null);
+  let mode = $state<'mock' | 'real'>('mock');
+  let processNames = $state('');
+  let launcherUrl = $state('');
+  let launcherMsg = $state<string | null>(null);
+  let found = $state<string[] | null>(null);
+
+  function syncLauncherForm(s: AppStatus) {
+    mode = s.gameMode;
+    processNames = s.processNames.join(', ');
+    launcherUrl = s.launcherUrl ?? '';
+  }
+
+  async function saveLauncher() {
+    launcherMsg = null;
+    try {
+      status = await saveLauncherSettings(mode, processNames, launcherUrl || null);
+      launcherMsg = '저장했습니다.';
+    } catch (e) {
+      launcherMsg = String(e);
+    }
+  }
+
+  async function openPage() {
+    launcherMsg = null;
+    try {
+      await openOfficialPage();
+    } catch (e) {
+      launcherMsg = String(e);
+    }
+  }
 
   async function refresh() {
     status = await getStatus();
   }
 
+
   onMount(() => {
-    refresh();
+    getStatus().then((s) => {
+      status = s;
+      syncLauncherForm(s);
+    });
     listSamples().then((s) => (samples = s));
     const un = listen('status-changed', refresh);
     return () => {
@@ -89,7 +126,7 @@
           />
           오버레이가 떠 있는 동안 복사하면 자동 갱신
         </label>
-        <button disabled title="0A단계에서 공식 경로 확인 후 구현">공식 게임 시작 (예정)</button>
+        <button onclick={openPage} disabled={!status.launcherUrl}>공식 홈페이지 열기</button>
       </div>
       <p class="muted small">
         게임을 켜지 않아도 됩니다. 위 두 옵션 중 하나를 켜면 핫키가 동작합니다. 핫키를 누르면
@@ -99,6 +136,41 @@
     {:else}
       <p class="muted">상태 불러오는 중…</p>
     {/if}
+  </section>
+
+  <section class="panel">
+    <h2>게임 감지·공식 시작 설정</h2>
+    <div class="form">
+      <label>
+        게임 감지 방식
+        <select bind:value={mode}>
+          <option value="mock">모의 (게임 없이 테스트)</option>
+          <option value="real">실제 (프로세스 이름으로 감지)</option>
+        </select>
+      </label>
+      <label>
+        게임 프로세스 이름 (쉼표로 구분)
+        <input bind:value={processNames} />
+      </label>
+      <label>
+        공식 홈페이지 주소 (https, daum.net · kakaogames.com · kakao.com · pathofexile.com 도메인만)
+        <input bind:value={launcherUrl} placeholder="공식 POE2 홈페이지 주소를 브라우저에서 복사해 붙여넣기" />
+      </label>
+    </div>
+    <div class="buttons">
+      <button onclick={saveLauncher}>저장</button>
+      <button onclick={() => findGameProcesses().then((n) => (found = n))}>실행 중인 POE 프로세스 찾기</button>
+    </div>
+    {#if found}
+      <p class="muted small">
+        {found.length ? `찾은 이름: ${found.join(', ')} (위 칸에 복사해 쓰세요)` : '찾지 못했습니다. 게임이 켜진 상태에서 눌러야 합니다.'}
+      </p>
+    {/if}
+    {#if launcherMsg}<p class="muted small">{launcherMsg}</p>{/if}
+    <p class="muted small">
+      로그인, 지정 PC 확인, 스타터는 공식 페이지에서 직접 진행합니다. 이 앱은 아이디·비밀번호·인증 정보를
+      읽거나 저장하지 않고, 인증을 자동으로 승인하지 않습니다. 감지는 프로세스 이름만 확인합니다.
+    </p>
   </section>
 
   <section class="panel">
@@ -125,6 +197,9 @@
   .buttons { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
   textarea { width: 100%; background: #101216; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 8px; font-family: Consolas, monospace; }
   .err { color: var(--bad); }
+  .form { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+  .form label { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+  input, select { background: #101216; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; font: inherit; }
   .small { font-size: 12px; }
   kbd { background: #2a2f39; border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; }
 </style>

@@ -1,6 +1,7 @@
 //! Tauri shell. All parsing and scoring lives in `poe2-core`; this crate owns
 //! windows, the hotkey and the one clipboard read per hotkey press.
 
+mod launcher;
 mod state;
 
 use poe2_core::compare::BuildProfile;
@@ -9,12 +10,13 @@ use poe2_core::{
     ItemValueResult, Verdict, VerdictContext,
 };
 use serde::Serialize;
-use state::{AppState, AppStatus, DEFAULT_HOTKEY};
+use state::{AppState, AppStatus, GameMode, DEFAULT_HOTKEY};
 use std::collections::BTreeMap;
 use std::sync::{Mutex, OnceLock};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, State};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+use tauri_plugin_opener::OpenerExt;
 
 #[derive(Serialize)]
 struct Assessment {
@@ -295,6 +297,172 @@ fn set_auto_refresh(app: AppHandle, state: State<AppState>, enabled: bool) -> Ap
     status
 }
 
+const SETTINGS_FILE: &str = "launcher_settings.json";
+
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LauncherSettings {
+    game_mode: GameMode,
+    process_names: Vec<String>,
+    launcher_url: Option<String>,
+}
+
+fn settings_path(app: &AppHandle) -> Option<std::path::PathBuf> {
+    app.path()
+        .app_config_dir()
+        .ok()
+        .map(|d| d.join(SETTINGS_FILE))
+}
+
+fn save_launcher_file(app: &AppHandle, s: &LauncherSettings) -> Result<(), String> {
+    let path = settings_path(app).ok_or("설정 폴더를 찾을 수 없습니다")?;
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    std::fs::write(
+        path,
+        serde_json::to_string_pretty(s).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())
+}
+
+fn load_launcher_file(app: &AppHandle) {
+    let Some(text) = settings_path(app).and_then(|p| std::fs::read_to_string(p).ok()) else {
+        return;
+    };
+    let Ok(saved) = serde_json::from_str::<LauncherSettings>(&text) else {
+        return;
+    };
+    let state = app.state::<AppState>();
+    let mut s = state.0.lock().unwrap();
+    s.game_mode = saved.game_mode;
+    if !saved.process_names.is_empty() {
+        s.process_names = saved.process_names;
+    }
+    // Re-validate: the file could have been edited by hand.
+    s.launcher_url = saved
+        .launcher_url
+        .and_then(|u| launcher::validate_official_url(&u).ok());
+}
+
+#[tauri::command]
+fn save_launcher_settings(
+    app: AppHandle,
+    state: State<AppState>,
+    mode: GameMode,
+    process_names: String,
+    launcher_url: Option<String>,
+) -> Result<AppStatus, String> {
+    let names = launcher::parse_process_names(&process_names);
+    if names.is_empty() {
+        return Err("프로세스 이름을 하나 이상 입력하세요.".into());
+    }
+    let url = match launcher_url
+        .as_deref()
+        .map(str::trim)
+        .filter(|u| !u.is_empty())
+    {
+        Some(u) => Some(launcher::validate_official_url(u)?),
+        None => None,
+    };
+    let status = {
+        let mut s = state.0.lock().unwrap();
+        s.game_mode = mode;
+        s.process_names = names.clone();
+        s.launcher_url = url.clone();
+        s.real_game_running = false;
+        s.status()
+    };
+    save_launcher_file(
+        &app,
+        &LauncherSettings {
+            game_mode: mode,
+            process_names: names,
+            launcher_url: url,
+        },
+    )?;
+    notify_status(&app);
+    Ok(status)
+}
+
+/// Opens the saved official page in the default browser. The player logs in
+/// and starts the game there; the app is not involved after that.
+#[tauri::command]
+fn open_official_page(app: AppHandle, state: State<AppState>) -> Result<(), String> {
+    let url = state
+        .0
+        .lock()
+        .unwrap()
+        .launcher_url
+        .clone()
+        .ok_or("공식 홈페이지 주소가 설정되지 않았습니다.")?;
+    let url = launcher::validate_official_url(&url)?;
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
+/// Executable names of running processes. Names only: no paths, command
+/// lines, memory or handles are requested.
+fn running_process_names() -> Vec<String> {
+    let Ok(mut sys) = sysinfo::System::new() else {
+        return Vec::new();
+    };
+    sys.refresh_processes_specifics(
+        sysinfo::ProcessesToUpdate::All,
+        true,
+        sysinfo::ProcessRefreshKind::nothing(),
+    );
+    sys.processes()
+        .values()
+        .map(|p| p.name().to_string_lossy().into_owned())
+        .collect()
+}
+
+/// Lists running processes that look like Path of Exile, so the player can
+/// copy the real executable name while the game is running.
+#[tauri::command]
+fn find_game_processes() -> Vec<String> {
+    let names = running_process_names();
+    launcher::looks_like_poe(names.iter().map(String::as_str))
+}
+
+/// Checks the process list every few seconds, only in `Real` mode. Reads
+/// executable names and nothing else. When the game ends the overlay hides.
+fn monitor_game(app: AppHandle) {
+    std::thread::spawn(move || loop {
+        std::thread::sleep(std::time::Duration::from_secs(2));
+        let state = app.state::<AppState>();
+        let (mode, wanted) = {
+            let s = state.0.lock().unwrap();
+            (s.game_mode, s.process_names.clone())
+        };
+        if mode != GameMode::Real {
+            continue;
+        }
+        let names = running_process_names();
+        let running = launcher::any_running(names.iter().map(String::as_str), &wanted);
+        let changed = {
+            let mut s = state.0.lock().unwrap();
+            let changed = s.real_game_running != running;
+            s.real_game_running = running;
+            if changed && !running {
+                s.overlay_visible = false;
+                s.last_clipboard = None;
+            }
+            changed
+        };
+        if changed {
+            if !running {
+                if let Some(w) = app.get_webview_window("overlay") {
+                    let _ = w.hide();
+                }
+            }
+            notify_status(&app);
+        }
+    });
+}
+
 #[tauri::command]
 fn list_samples() -> Vec<SampleInfo> {
     SAMPLES
@@ -455,6 +623,7 @@ fn on_hotkey(app: &AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(AppState::new())
@@ -474,6 +643,8 @@ pub fn run() {
             restore_overlay_position(app.handle());
             *app.state::<ProfileState>().0.lock().unwrap() = load_profile_file(app.handle());
             watch_clipboard(app.handle().clone());
+            load_launcher_file(app.handle());
+            monitor_game(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -482,6 +653,9 @@ pub fn run() {
             set_mock_game,
             set_manual_ready,
             set_auto_refresh,
+            save_launcher_settings,
+            open_official_page,
+            find_game_processes,
             list_archetypes,
             list_stats,
             archetype_weights,
@@ -547,5 +721,16 @@ mod tests {
     #[test]
     fn non_item_text_is_an_error() {
         assert!(assess("hello", &BuildProfile::default()).is_err());
+    }
+}
+
+#[cfg(test)]
+mod process_tests {
+    use super::*;
+
+    #[test]
+    fn process_listing_returns_names_without_panicking() {
+        let names = running_process_names();
+        assert!(!names.is_empty(), "expected at least this test process");
     }
 }

@@ -30,3 +30,10 @@ export const saveProfileSettings = (
 export const setEquipment = (slot: string, text: string) =>
   invoke<BuildProfile>('set_equipment', { slot, text });
 export const clearEquipment = (slot: string) => invoke<BuildProfile>('clear_equipment', { slot });
+export const saveLauncherSettings = (
+  mode: 'mock' | 'real',
+  processNames: string,
+  launcherUrl: string | null
+) => invoke<AppStatus>('save_launcher_settings', { mode, processNames, launcherUrl });
+export const openOfficialPage = () => invoke<void>('open_official_page');
+export const findGameProcesses = () => invoke<string[]>('find_game_processes');

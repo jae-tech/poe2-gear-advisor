@@ -1,0 +1,125 @@
+//! Launcher helpers: the official-page allowlist and game process matching.
+//!
+//! The app never logs in, never touches the starter and never reads game
+//! data. It opens one official web page in the default browser and, if
+//! enabled, checks the OS process list for the game's executable name.
+
+/// Only these registrable domains (and their subdomains) can be opened.
+pub const ALLOWED_DOMAINS: &[&str] =
+    &["daum.net", "kakaogames.com", "kakao.com", "pathofexile.com"];
+
+/// Executable names to look for by default. NOT VERIFIED on a real PC: the
+/// Korean client may share a name between PoE1 and PoE2. Editable in the UI.
+pub const DEFAULT_PROCESS_NAMES: &[&str] = &[
+    "PathOfExile2_KG.exe",
+    "PathOfExile2.exe",
+    "PathOfExile_KG.exe",
+    "PathOfExile.exe",
+    "PathOfExileSteam.exe",
+];
+
+/// Accepts `https://host/...` where host is an allowlisted domain.
+pub fn validate_official_url(url: &str) -> Result<String, String> {
+    let url = url.trim();
+    let rest = url
+        .strip_prefix("https://")
+        .ok_or("https:// 로 시작하는 주소만 사용할 수 있습니다.")?;
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    if authority.is_empty() || authority.contains('@') || authority.contains('\\') {
+        return Err("주소 형식이 올바르지 않습니다.".into());
+    }
+    let host = authority
+        .split(':')
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let ok = ALLOWED_DOMAINS
+        .iter()
+        .any(|d| host == *d || host.ends_with(&format!(".{d}")));
+    if ok {
+        Ok(url.to_string())
+    } else {
+        Err(format!(
+            "허용된 공식 도메인이 아닙니다 ({}). 호스트: {host}",
+            ALLOWED_DOMAINS.join(", ")
+        ))
+    }
+}
+
+pub fn parse_process_names(input: &str) -> Vec<String> {
+    input
+        .split([',', '\n', ';'])
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect()
+}
+
+pub fn any_running<'a>(running: impl IntoIterator<Item = &'a str>, wanted: &[String]) -> bool {
+    running
+        .into_iter()
+        .any(|r| wanted.iter().any(|w| w.eq_ignore_ascii_case(r)))
+}
+
+/// Names that look like they could be the game, to help the player find the
+/// real executable name while the game is running.
+pub fn looks_like_poe<'a>(names: impl IntoIterator<Item = &'a str>) -> Vec<String> {
+    let mut out: Vec<String> = names
+        .into_iter()
+        .filter(|n| {
+            let l = n.to_ascii_lowercase();
+            l.contains("pathofexile") || l.contains("poe")
+        })
+        .map(str::to_string)
+        .collect();
+    out.sort();
+    out.dedup();
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn allows_official_domains_and_subdomains() {
+        assert!(validate_official_url("https://pathofexile2.game.daum.net/").is_ok());
+        assert!(validate_official_url("https://www.pathofexile.com/").is_ok());
+        assert!(validate_official_url("https://DAUM.net:443/x?y=1").is_ok());
+    }
+
+    #[test]
+    fn rejects_lookalikes_and_bad_schemes() {
+        for bad in [
+            "http://daum.net/",
+            "https://evildaum.net/",
+            "https://daum.net.evil.com/",
+            "https://daum.net@evil.com/",
+            "https://evil.com/?u=daum.net",
+            "javascript:alert(1)",
+            "file:///C:/Windows",
+            "https://",
+            "",
+        ] {
+            assert!(validate_official_url(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn process_matching_ignores_case() {
+        let wanted = parse_process_names("PathOfExile2.exe, pathofexile_kg.exe\n");
+        assert_eq!(wanted.len(), 2);
+        assert!(any_running(["explorer.exe", "PATHOFEXILE_KG.EXE"], &wanted));
+        assert!(!any_running(["explorer.exe"], &wanted));
+    }
+
+    #[test]
+    fn finds_candidate_names() {
+        let found = looks_like_poe([
+            "a.exe",
+            "PathOfExile_KG.exe",
+            "PathOfExile_KG.exe",
+            "poe-trade.exe",
+        ]);
+        assert_eq!(found, ["PathOfExile_KG.exe", "poe-trade.exe"]);
+    }
+}

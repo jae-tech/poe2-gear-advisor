@@ -129,6 +129,8 @@ export interface AppStatus {
   hotkey: string;
   hotkeyRegistered: boolean;
   autoRefresh: boolean;
+  processNames: string[];
+  launcherUrl: string | null;
 }
 
 export interface SampleInfo {

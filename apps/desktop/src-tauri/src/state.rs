@@ -3,7 +3,8 @@
 //! "Ready" only means the hotkey is allowed to do one clipboard read. Game
 //! detection never reads the clipboard, the screen or any game data.
 
-use serde::Serialize;
+use crate::launcher::DEFAULT_PROCESS_NAMES;
+use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
 
 pub const DEFAULT_HOTKEY: &str = "Alt+D";
@@ -16,13 +17,12 @@ pub enum OverlayState {
     Visible,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum GameMode {
     /// Development: the UI toggle says whether the game is "running".
     Mock,
-    /// Planned (stage 0A): look for the game process by name only.
-    #[allow(dead_code)]
+    /// Looks for the game's executable name in the OS process list. Nothing else.
     Real,
 }
 
@@ -35,6 +35,8 @@ pub struct AppStatus {
     pub hotkey: String,
     pub hotkey_registered: bool,
     pub auto_refresh: bool,
+    pub process_names: Vec<String>,
+    pub launcher_url: Option<String>,
 }
 
 #[derive(Debug)]
@@ -48,6 +50,10 @@ pub struct Inner {
     pub auto_refresh: bool,
     /// Last clipboard text seen while the overlay was visible.
     pub last_clipboard: Option<String>,
+    pub process_names: Vec<String>,
+    pub launcher_url: Option<String>,
+    /// Set by the process monitor while in `Real` mode.
+    pub real_game_running: bool,
 }
 
 pub struct AppState(pub Mutex<Inner>);
@@ -62,6 +68,12 @@ impl AppState {
             hotkey_registered: false,
             auto_refresh: true,
             last_clipboard: None,
+            process_names: DEFAULT_PROCESS_NAMES
+                .iter()
+                .map(|s| s.to_string())
+                .collect(),
+            launcher_url: None,
+            real_game_running: false,
         }))
     }
 }
@@ -76,8 +88,7 @@ impl Inner {
     pub fn game_running(&self) -> bool {
         match self.game_mode {
             GameMode::Mock => self.mock_game_running,
-            // Real process detection is not implemented yet.
-            GameMode::Real => false,
+            GameMode::Real => self.real_game_running,
         }
     }
 
@@ -105,6 +116,8 @@ impl Inner {
             hotkey: DEFAULT_HOTKEY.to_string(),
             hotkey_registered: self.hotkey_registered,
             auto_refresh: self.auto_refresh,
+            process_names: self.process_names.clone(),
+            launcher_url: self.launcher_url.clone(),
         }
     }
 }
@@ -146,10 +159,13 @@ mod tests {
     }
 
     #[test]
-    fn real_mode_without_detector_is_never_running() {
+    fn real_mode_ignores_the_mock_toggle() {
         let mut s = fresh();
         s.game_mode = GameMode::Real;
         s.mock_game_running = true;
         assert!(!s.game_running());
+        s.real_game_running = true;
+        assert!(s.game_running());
+        assert_eq!(s.overlay_state(), OverlayState::Ready);
     }
 }
