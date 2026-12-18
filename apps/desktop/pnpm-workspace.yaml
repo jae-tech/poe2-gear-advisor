@@ -1,0 +1,4 @@
+# pnpm 10.26+ and 11 read build-script permissions from here.
+# esbuild's install script only picks the platform binary; allow it.
+allowBuilds:
+  esbuild: true
