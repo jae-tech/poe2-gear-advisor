@@ -1,0 +1,100 @@
+<script lang="ts">
+  import type { Assessment } from './types';
+
+  let { data }: { data: Assessment } = $props();
+
+  const gradeLabel = { a: 'A', b: 'B', c: 'C', d: 'D' } as const;
+  const actionLabel = {
+    sellOrKeepReview: '판매/보관 검토',
+    hold: '판단 보류',
+    vendorCandidate: '상점 처분 후보'
+  } as const;
+  const confLabel = { low: '낮음', medium: '중간', high: '높음' } as const;
+
+  const r = $derived(data.result);
+  const item = $derived(data.item);
+</script>
+
+<section class="card">
+  <header>
+    <div>
+      <h2>{item.name ?? item.baseType}</h2>
+      <div class="muted">
+        {item.baseType}{item.itemLevel ? ` · iLv ${item.itemLevel}` : ''} · {item.rarity}
+      </div>
+    </div>
+    <div class="grade grade-{r.grade ?? 'none'}">
+      <span class="g">{r.grade ? gradeLabel[r.grade] : '–'}</span>
+      <span class="s">{r.score !== null ? r.score.toFixed(1) : '점수 없음'}</span>
+    </div>
+  </header>
+
+  <div class="row">
+    <span class="tag">{actionLabel[r.suggestedAction]}</span>
+    <span class="muted">신뢰도 {confLabel[r.confidence]}</span>
+    <span class="market">{r.marketNote}</span>
+  </div>
+
+  {#if r.perMod.length}
+    <ul class="mods">
+      {#each r.perMod as m}
+        <li class:ineffective={!m.effective} class:unsupported={!m.supported}>
+          <span class="text">{m.text}</span>
+          <span class="meta">
+            {#if m.tier !== null}T{m.tier}{/if}
+            {#if m.quality !== null}{Math.round(m.quality * 100)}%{/if}
+            {#if !m.supported}미지원{:else if m.effective}유효{/if}
+          </span>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+
+  {#if r.reasons.length}
+    <ul class="reasons">
+      {#each r.reasons as reason}<li>{reason}</li>{/each}
+    </ul>
+  {/if}
+
+  {#if r.relevantArchetypes.length > 1}
+    <div class="muted small">
+      다른 빌드 유형:
+      {r.relevantArchetypes
+        .slice(1, 4)
+        .map((a) => `${a.labelKo} ${a.score.toFixed(0)}`)
+        .join(' · ')}
+    </div>
+  {/if}
+
+  {#if r.unknowns.length}
+    <details>
+      <summary>인식하지 못한 줄 {r.unknowns.length}개</summary>
+      <ul>{#each r.unknowns as u}<li>{u}</li>{/each}</ul>
+    </details>
+  {/if}
+
+  <footer class="muted small">규칙 {r.ruleVersion} · 감정 점수는 가격이 아닙니다</footer>
+</section>
+
+<style>
+  .card { display: flex; flex-direction: column; gap: 10px; }
+  header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .grade { text-align: center; min-width: 64px; }
+  .grade .g { display: block; font-size: 28px; font-weight: 700; line-height: 1; }
+  .grade .s { font-size: 12px; color: var(--muted); }
+  .grade-a .g { color: var(--good); }
+  .grade-b .g { color: #8bd16a; }
+  .grade-c .g { color: var(--warn); }
+  .grade-d .g { color: var(--bad); }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .tag { background: #2a2f39; border: 1px solid var(--line); padding: 2px 8px; border-radius: 10px; }
+  .market { margin-left: auto; color: var(--warn); }
+  ul { margin: 0; padding-left: 18px; }
+  .mods { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .mods li { display: flex; justify-content: space-between; gap: 8px; padding: 3px 6px; border-radius: 4px; background: #232830; }
+  .mods li.ineffective { opacity: 0.6; }
+  .mods li.unsupported { border-left: 3px solid var(--warn); }
+  .meta { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .reasons { color: var(--muted); font-size: 13px; }
+  .small { font-size: 12px; }
+</style>

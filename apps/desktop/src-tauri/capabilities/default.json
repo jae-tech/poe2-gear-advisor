@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Both windows may call the app's own commands and listen to events. The WebView gets no clipboard, file, shell or network permissions; the clipboard is only read in Rust, once per hotkey press.",
+  "windows": ["main", "overlay"],
+  "permissions": ["core:default"]
+}

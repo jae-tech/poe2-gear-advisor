@@ -2,10 +2,36 @@
 
 기획서 v0.8 기준 1·2A단계의 Rust 도메인 코어입니다. Tauri, 네트워크, 클립보드, 파일 접근이 전혀 없는 crate라서 데스크톱 앱과 분리해 테스트할 수 있습니다.
 
+## Windows에서 실행 (게임 없이 테스트)
+
+준비물(처음 한 번): [Rust](https://rustup.rs) (설치 중 Visual Studio C++ Build Tools 안내가 나오면 설치), [Node.js 22 LTS](https://nodejs.org), `npm i -g pnpm`. WebView2는 Windows 11에 기본 포함입니다.
+
+```
+git clone https://github.com/jae-tech/poe2-gear-advisor
+cd poe2-gear-advisor/apps/desktop
+pnpm install
+pnpm tauri dev
+```
+
+처음 빌드는 Rust 의존성 때문에 몇 분 걸립니다. 창이 뜨면:
+
+1. **"수동으로 오버레이 준비"** 또는 **"게임 실행 중인 것으로 가정 (모의)"** 를 켭니다. 둘 다 꺼져 있으면 핫키는 아무 일도 하지 않습니다.
+2. **샘플 아이템** 버튼을 눌러 클립보드에 복사합니다.
+3. 아무 창에서나 **Alt+D**를 누르면 오버레이가 왼쪽 위에 뜹니다. **Esc**나 ✕로 닫습니다(Esc는 오버레이에 포커스가 있을 때).
+4. 직접 복사한 아이템(POE2에서 Ctrl+C한 텍스트)도 같은 방식으로 감정됩니다. 앱 아래쪽 입력칸에 붙여넣어도 됩니다.
+
+핫키 한 번에 클립보드를 한 번만 읽고, 아이템 형식이 아니면 아무것도 표시하지 않습니다. Alt+D가 다른 프로그램과 겹치면 런처에 '등록 실패'가 표시됩니다(핫키 변경 UI는 후속 작업).
+
+설치 파일: `pnpm tauri build` (NSIS 설치 프로그램, 코드 서명 없음).
+
 ## 구성
 
 ```
 Cargo.toml                    # Cargo workspace
+apps/desktop/                 # SvelteKit SPA (src/) + Tauri 2 셸 (src-tauri/)
+  src/routes/                 # / 런처, /overlay 오버레이, /settings
+  src-tauri/src/lib.rs        # 핫키 1회 클립보드 읽기, 창, 커맨드
+  src-tauri/src/state.rs      # 오버레이/게임 감지 상태 (모의 모드)
 crates/poe2-core/
   src/model.rs                # Item, Mod, Requirements 등 DTO (serde, camelCase)
   src/parser.rs               # 복사 텍스트 → Item (한/영, 고급 복사 Ctrl+Alt+C 지원)
@@ -54,3 +80,10 @@ cargo run -p poe2-core --example assess -- crates/poe2-core/tests/fixtures/en/ri
 - **옵션 사전 수치**: `referenceMax`는 품질 추정용 휴리스틱이며 게임 티어 데이터가 아닙니다.
 - **가중치·임계값**: 지원 유형별 검증 샘플 30개 이상 수동 리뷰 후 조정합니다.
 - **영어 fixture**: 형식은 POE2 복사 텍스트를 따랐지만 아이템 자체는 가상의 예시입니다.
+
+## 앱 단계의 한계 (현재)
+
+- 게임 감지는 **모의 모드만** 구현했습니다. 실제 프로세스 감지는 0A단계에서 실제 PC의 프로세스 이름을 확인한 뒤 추가합니다.
+- '공식 게임 시작', 지정 PC 확인 자동화, 로컬 LLM, 빌드/장비 화면은 아직 없습니다.
+- Tailwind·shadcn-svelte는 아직 쓰지 않고 plain CSS입니다. IPC 타입은 `src/lib/types.ts`에 손으로 맞춰 두었습니다(Specta 도입 검토).
+- 독점 전체화면에서는 오버레이가 안 보일 수 있습니다. 보더리스 창모드 기준이며 실제 검증은 Windows에서 필요합니다.
