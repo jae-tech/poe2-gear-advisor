@@ -21,3 +21,4 @@ serde.workspace = true
 serde_json.workspace = true
 sysinfo = { version = "0.40.5", default-features = false, features = ["system"] }
 tauri-plugin-opener = "2.7.3"
+poe2-llm = { version = "0.1.0", path = "../../../crates/poe2-llm" }

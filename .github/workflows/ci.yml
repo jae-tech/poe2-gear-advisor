@@ -18,8 +18,8 @@ jobs:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all --check
-      - run: cargo clippy -p poe2-core --all-targets -- -D warnings
-      - run: cargo test -p poe2-core
+      - run: cargo clippy -p poe2-core -p poe2-llm --all-targets -- -D warnings
+      - run: cargo test -p poe2-core -p poe2-llm
   desktop:
     runs-on: windows-latest
     steps:

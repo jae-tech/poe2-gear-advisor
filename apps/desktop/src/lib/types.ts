@@ -137,3 +137,22 @@ export interface SampleInfo {
   id: string;
   label: string;
 }
+
+export type LlmProvider = 'disabled' | 'ollama' | 'openAiCompatible';
+
+export interface LlmConfig {
+  provider: LlmProvider;
+  endpoint: string;
+  modelId: string;
+  maxOutputTokens: number;
+  timeoutSecs: number;
+  language: string;
+}
+
+export interface LlmEvent {
+  requestId: number;
+  kind: 'started' | 'delta' | 'completed' | 'cancelled' | 'error';
+  text: string | null;
+  tokens: number | null;
+  message: string | null;
+}

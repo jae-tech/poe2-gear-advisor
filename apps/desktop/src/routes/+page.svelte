@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { listen } from '@tauri-apps/api/event';
   import ResultCard from '$lib/ResultCard.svelte';
+  import AiExplain from '$lib/AiExplain.svelte';
   import {
     assessText,
     copySample,
@@ -90,7 +91,7 @@
 
 <main>
   <h1>POE2 Gear Advisor <span class="muted small">개발 빌드</span></h1>
-  <p><a href="/builds">빌드·장비 설정 →</a></p>
+  <p><a href="/builds">빌드·장비 설정 →</a> · <a href="/settings">로컬 AI 설정 →</a></p>
 
   <section class="panel">
     <h2>런처 / 오버레이 상태</h2>
@@ -188,7 +189,7 @@
     <textarea bind:value={pasted} rows="8" placeholder="Ctrl+C로 복사한 아이템 텍스트를 붙여넣으세요"></textarea>
     <div class="buttons"><button onclick={() => run(pasted)} disabled={!pasted.trim()}>감정</button></div>
     {#if error}<p class="err">{error}</p>{/if}
-    {#if assessment}<ResultCard data={assessment} />{/if}
+    {#if assessment}<ResultCard data={assessment} /><AiExplain data={assessment} />{/if}
   </section>
 </main>
 

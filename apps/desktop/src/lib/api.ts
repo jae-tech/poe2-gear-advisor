@@ -4,6 +4,7 @@ import type {
   AppStatus,
   ArchetypeInfo,
   BuildProfile,
+  LlmConfig,
   SampleInfo,
   StatInfo
 } from './types';
@@ -37,3 +38,9 @@ export const saveLauncherSettings = (
 ) => invoke<AppStatus>('save_launcher_settings', { mode, processNames, launcherUrl });
 export const openOfficialPage = () => invoke<void>('open_official_page');
 export const findGameProcesses = () => invoke<string[]>('find_game_processes');
+export const getLlmConfig = () => invoke<LlmConfig>('get_llm_config');
+export const saveLlmConfig = (config: LlmConfig) => invoke<LlmConfig>('save_llm_config', { config });
+export const testLlmConnection = (config: LlmConfig) =>
+  invoke<string[]>('test_llm_connection', { config });
+export const llmExplain = () => invoke<number>('llm_explain');
+export const llmCancel = () => invoke<void>('llm_cancel');

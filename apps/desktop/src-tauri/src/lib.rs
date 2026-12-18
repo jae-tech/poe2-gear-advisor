@@ -9,21 +9,69 @@ use poe2_core::{
     compare_all_slots, decide, parse_item, ComparisonResult, Item, ItemValueEngine,
     ItemValueResult, Verdict, VerdictContext,
 };
+use poe2_llm::{LlmConfig, LlmEvent, Provider};
 use serde::Serialize;
 use state::{AppState, AppStatus, GameMode, DEFAULT_HOTKEY};
 use std::collections::BTreeMap;
-use std::sync::{Mutex, OnceLock};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, State};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 use tauri_plugin_opener::OpenerExt;
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 struct Assessment {
     item: Item,
     result: ItemValueResult,
     comparisons: Vec<ComparisonResult>,
     verdict: Verdict,
+}
+
+/// Optional local-LLM explanation state. The config is saved to disk; the
+/// last assessment and the running request live in memory only.
+struct LlmState {
+    config: Mutex<LlmConfig>,
+    last: Mutex<Option<Assessment>>,
+    current: Mutex<Option<(u64, Arc<AtomicBool>)>>,
+    next_id: AtomicU64,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct LlmEventPayload {
+    request_id: u64,
+    kind: &'static str,
+    text: Option<String>,
+    tokens: Option<u64>,
+    message: Option<String>,
+}
+
+fn llm_payload(request_id: u64, kind: &'static str) -> LlmEventPayload {
+    LlmEventPayload {
+        request_id,
+        kind,
+        text: None,
+        tokens: None,
+        message: None,
+    }
+}
+
+/// Stops the running explanation (if any) and tells the windows.
+fn cancel_llm(app: &AppHandle) {
+    let llm = app.state::<LlmState>();
+    let running = llm.current.lock().unwrap().take();
+    if let Some((id, flag)) = running {
+        flag.store(true, Ordering::Relaxed);
+        let _ = app.emit("llm:event", llm_payload(id, "cancelled"));
+    }
+}
+
+/// Every new assessment replaces the one the AI would explain, so a request
+/// for the previous item is cancelled first.
+fn remember_assessment(app: &AppHandle, assessment: &Assessment) {
+    cancel_llm(app);
+    *app.state::<LlmState>().last.lock().unwrap() = Some(assessment.clone());
 }
 
 /// The player's build profile and registered equipment (saved to disk).
@@ -120,9 +168,15 @@ fn notify_status(app: &AppHandle) {
 }
 
 #[tauri::command]
-fn assess_text(text: String, profile: State<ProfileState>) -> Result<Assessment, String> {
+fn assess_text(
+    app: AppHandle,
+    text: String,
+    profile: State<ProfileState>,
+) -> Result<Assessment, String> {
     let p = profile.0.lock().unwrap().clone();
-    assess(&text, &p)
+    let a = assess(&text, &p)?;
+    remember_assessment(&app, &a);
+    Ok(a)
 }
 
 const PROFILE_FILE: &str = "build_profile.json";
@@ -295,6 +349,132 @@ fn set_auto_refresh(app: AppHandle, state: State<AppState>, enabled: bool) -> Ap
     };
     notify_status(&app);
     status
+}
+
+const LLM_FILE: &str = "llm_config.json";
+
+fn llm_path(app: &AppHandle) -> Option<std::path::PathBuf> {
+    app.path().app_config_dir().ok().map(|d| d.join(LLM_FILE))
+}
+
+fn load_llm_config(app: &AppHandle) -> LlmConfig {
+    llm_path(app)
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .and_then(|t| serde_json::from_str::<LlmConfig>(&t).ok())
+        // The file could have been edited by hand: never trust a stored endpoint.
+        .filter(|c| c.provider == Provider::Disabled || c.validated_base().is_ok())
+        .unwrap_or_default()
+}
+
+#[tauri::command]
+fn get_llm_config(llm: State<LlmState>) -> LlmConfig {
+    llm.config.lock().unwrap().clone()
+}
+
+#[tauri::command]
+fn save_llm_config(
+    app: AppHandle,
+    llm: State<LlmState>,
+    config: LlmConfig,
+) -> Result<LlmConfig, String> {
+    if config.provider != Provider::Disabled {
+        config.validated_base().map_err(|e| e.to_string())?;
+    }
+    let config = LlmConfig {
+        max_output_tokens: config.max_output_tokens.clamp(32, 2000),
+        timeout_secs: config.timeout_secs.clamp(5, 600),
+        language: "ko".into(),
+        ..config
+    };
+    let path = llm_path(&app).ok_or("설정 폴더를 찾을 수 없습니다")?;
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    std::fs::write(
+        path,
+        serde_json::to_string_pretty(&config).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())?;
+    if config.provider == Provider::Disabled {
+        cancel_llm(&app);
+    }
+    *llm.config.lock().unwrap() = config.clone();
+    let _ = app.emit("llm-config-changed", ());
+    Ok(config)
+}
+
+/// Connection test with the values currently typed in the form (not yet saved).
+#[tauri::command]
+async fn test_llm_connection(config: LlmConfig) -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        poe2_llm::test_connection(&config).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Asks the local model to explain the current result. Only the structured
+/// summary leaves the app, and only to the endpoint saved in the settings.
+#[tauri::command]
+fn llm_explain(app: AppHandle, llm: State<LlmState>) -> Result<u64, String> {
+    let config = llm.config.lock().unwrap().clone();
+    config.validate_for_chat().map_err(|e| e.to_string())?;
+    let assessment = llm
+        .last
+        .lock()
+        .unwrap()
+        .clone()
+        .ok_or("설명할 아이템이 없습니다. 먼저 아이템을 감정하세요.")?;
+    cancel_llm(&app);
+    let id = llm.next_id.fetch_add(1, Ordering::Relaxed) + 1;
+    let flag = Arc::new(AtomicBool::new(false));
+    *llm.current.lock().unwrap() = Some((id, flag.clone()));
+
+    let messages = poe2_llm::build_messages(&poe2_llm::PromptInput {
+        item: &assessment.item,
+        value: &assessment.result,
+        verdict: &assessment.verdict,
+    });
+    std::thread::spawn(move || {
+        let flag_for_cb = flag.clone();
+        let app_cb = app.clone();
+        poe2_llm::stream_chat(&config, &messages, &flag, &mut |event| {
+            // After a cancel the windows have already been told; drop the rest.
+            if flag_for_cb.load(Ordering::Relaxed) {
+                return;
+            }
+            let mut payload = llm_payload(id, "");
+            match event {
+                LlmEvent::Started => payload.kind = "started",
+                LlmEvent::TextDelta(t) => {
+                    payload.kind = "delta";
+                    payload.text = Some(t);
+                }
+                LlmEvent::Completed { tokens } => {
+                    payload.kind = "completed";
+                    payload.tokens = tokens;
+                }
+                LlmEvent::Cancelled => payload.kind = "cancelled",
+                LlmEvent::Error(m) => {
+                    payload.kind = "error";
+                    payload.message = Some(m);
+                }
+            }
+            let _ = app_cb.emit("llm:event", payload);
+        });
+        // Clear the slot if this request is still the current one.
+        let llm = app.state::<LlmState>();
+        let mut cur = llm.current.lock().unwrap();
+        if cur.as_ref().is_some_and(|(cid, _)| *cid == id) {
+            *cur = None;
+        }
+    });
+    Ok(id)
+}
+
+#[tauri::command]
+fn llm_cancel(app: AppHandle) {
+    cancel_llm(&app);
 }
 
 const SETTINGS_FILE: &str = "launcher_settings.json";
@@ -545,6 +725,7 @@ fn restore_overlay_position(app: &AppHandle) {
 
 #[tauri::command]
 fn hide_overlay(app: AppHandle, state: State<AppState>) {
+    cancel_llm(&app);
     save_overlay_position(&app);
     if let Some(w) = app.get_webview_window("overlay") {
         let _ = w.hide();
@@ -587,6 +768,7 @@ fn watch_clipboard(app: AppHandle) {
         }
         let profile = app.state::<ProfileState>().0.lock().unwrap().clone();
         if let Ok(assessment) = assess(&text, &profile) {
+            remember_assessment(&app, &assessment);
             let _ = app.emit_to("overlay", "overlay:result", &assessment);
         }
     });
@@ -608,6 +790,7 @@ fn on_hotkey(app: &AppHandle) {
         return;
     };
     if let Some(w) = app.get_webview_window("overlay") {
+        remember_assessment(app, &assessment);
         let _ = app.emit_to("overlay", "overlay:result", &assessment);
         // show() without set_focus(): the game keeps keyboard focus.
         let _ = w.show();
@@ -627,6 +810,12 @@ pub fn run() {
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(AppState::new())
+        .manage(LlmState {
+            config: Mutex::new(LlmConfig::default()),
+            last: Mutex::new(None),
+            current: Mutex::new(None),
+            next_id: AtomicU64::new(0),
+        })
         .manage(ProfileState(Mutex::new(BuildProfile::default())))
         .setup(|app| {
             let handle = app.handle().clone();
@@ -644,6 +833,7 @@ pub fn run() {
             *app.state::<ProfileState>().0.lock().unwrap() = load_profile_file(app.handle());
             watch_clipboard(app.handle().clone());
             load_launcher_file(app.handle());
+            *app.state::<LlmState>().config.lock().unwrap() = load_llm_config(app.handle());
             monitor_game(app.handle().clone());
             Ok(())
         })
@@ -653,6 +843,11 @@ pub fn run() {
             set_mock_game,
             set_manual_ready,
             set_auto_refresh,
+            get_llm_config,
+            save_llm_config,
+            test_llm_connection,
+            llm_explain,
+            llm_cancel,
             save_launcher_settings,
             open_official_page,
             find_game_processes,
