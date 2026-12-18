@@ -6,6 +6,7 @@
 //! - [`parser`]: copied item text → [`model::Item`]
 //! - [`catalog`]: localized modifier templates → canonical stat ids
 //! - [`compare`]: Build Fit Engine (candidate vs equipped item)
+//! - [`verdict`]: equip / sell / salvage / keep / hold decision
 //! - [`value`]: Item Value Engine (item on its own, no build, no price)
 
 pub mod catalog;
@@ -13,9 +14,11 @@ pub mod compare;
 pub mod model;
 pub mod parser;
 pub mod value;
+pub mod verdict;
 
 pub use catalog::ModCatalog;
-pub use compare::{compare_item, BuildProfile, ComparisonResult};
+pub use compare::{compare_all_slots, compare_item, BuildProfile, ComparisonResult};
 pub use model::Item;
 pub use parser::{parse_item, parse_item_with, ParseError};
 pub use value::{ItemValueEngine, ItemValueResult, ValueRuleSet};
+pub use verdict::{decide, Verdict, VerdictContext, VerdictKind};

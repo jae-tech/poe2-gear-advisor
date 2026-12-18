@@ -20,6 +20,9 @@ pub struct BuildProfile {
     pub name: String,
     pub league: String,
     pub main_skill: Option<String>,
+    /// Archetype id from the value rules (e.g. `life_resist`) the build follows.
+    #[serde(default)]
+    pub archetype: Option<String>,
     /// canonical stat id → how much the player cares (any positive number).
     pub weights: BTreeMap<String, f64>,
     /// canonical stat id → minimum total wanted across registered equipment.
@@ -67,6 +70,29 @@ pub struct ComparisonResult {
 /// Returns the slot group (`ring`) for an equipment key (`ring2`).
 pub fn slot_group(key: &str) -> &str {
     key.trim_end_matches(|c: char| c.is_ascii_digit())
+}
+
+/// Equipment slot keys a candidate of this slot group can go into.
+pub fn candidate_slot_keys(group: &str) -> Vec<String> {
+    match group {
+        "ring" => vec!["ring1".into(), "ring2".into()],
+        other => vec![other.to_string()],
+    }
+}
+
+/// Compares the candidate with every slot it could replace.
+pub fn compare_all_slots(
+    profile: &BuildProfile,
+    candidate: &Item,
+    catalog: &ModCatalog,
+) -> Vec<ComparisonResult> {
+    let Some(group) = candidate.slot.as_deref() else {
+        return Vec::new();
+    };
+    candidate_slot_keys(group)
+        .iter()
+        .map(|key| compare_item(profile, key, candidate, catalog))
+        .collect()
 }
 
 /// Sums supported stats of an item. Two-value mods ("Adds 3 to 5") count as
