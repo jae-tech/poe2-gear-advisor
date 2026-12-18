@@ -34,6 +34,7 @@ pub struct AppStatus {
     pub game_running: bool,
     pub hotkey: String,
     pub hotkey_registered: bool,
+    pub auto_refresh: bool,
 }
 
 #[derive(Debug)]
@@ -43,6 +44,10 @@ pub struct Inner {
     pub manual_ready: bool,
     pub overlay_visible: bool,
     pub hotkey_registered: bool,
+    /// While the overlay is visible, watch the clipboard and refresh on a new item.
+    pub auto_refresh: bool,
+    /// Last clipboard text seen while the overlay was visible.
+    pub last_clipboard: Option<String>,
 }
 
 pub struct AppState(pub Mutex<Inner>);
@@ -55,6 +60,8 @@ impl AppState {
             manual_ready: false,
             overlay_visible: false,
             hotkey_registered: false,
+            auto_refresh: true,
+            last_clipboard: None,
         }))
     }
 }
@@ -97,6 +104,7 @@ impl Inner {
             game_running: self.game_running(),
             hotkey: DEFAULT_HOTKEY.to_string(),
             hotkey_registered: self.hotkey_registered,
+            auto_refresh: self.auto_refresh,
         }
     }
 }
@@ -120,6 +128,13 @@ mod tests {
         s.mock_game_running = false;
         s.manual_ready = true;
         assert!(s.hotkey_allowed());
+    }
+
+    #[test]
+    fn auto_refresh_defaults_on_and_is_reported() {
+        let s = fresh();
+        assert!(s.auto_refresh);
+        assert!(s.status().auto_refresh);
     }
 
     #[test]

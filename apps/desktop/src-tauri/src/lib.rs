@@ -99,6 +99,17 @@ fn set_manual_ready(app: AppHandle, state: State<AppState>, ready: bool) -> AppS
 }
 
 #[tauri::command]
+fn set_auto_refresh(app: AppHandle, state: State<AppState>, enabled: bool) -> AppStatus {
+    let status = {
+        let mut s = state.0.lock().unwrap();
+        s.auto_refresh = enabled;
+        s.status()
+    };
+    notify_status(&app);
+    status
+}
+
+#[tauri::command]
 fn list_samples() -> Vec<SampleInfo> {
     SAMPLES
         .iter()
@@ -184,8 +195,46 @@ fn hide_overlay(app: AppHandle, state: State<AppState>) {
     if let Some(w) = app.get_webview_window("overlay") {
         let _ = w.hide();
     }
-    state.0.lock().unwrap().overlay_visible = false;
+    {
+        let mut s = state.0.lock().unwrap();
+        s.overlay_visible = false;
+        s.last_clipboard = None;
+    }
     notify_status(&app);
+}
+
+/// How often the clipboard is checked while the overlay is on screen.
+const CLIPBOARD_POLL: std::time::Duration = std::time::Duration::from_millis(400);
+
+/// Refreshes the overlay when the clipboard changes to a new item.
+///
+/// Runs only while the overlay is visible and auto-refresh is on. It never
+/// sends keys: the player still presses Ctrl+C in the game. Text that is not
+/// an item is remembered as seen and otherwise ignored.
+fn watch_clipboard(app: AppHandle) {
+    std::thread::spawn(move || loop {
+        std::thread::sleep(CLIPBOARD_POLL);
+        let state = app.state::<AppState>();
+        {
+            let s = state.0.lock().unwrap();
+            if !(s.overlay_visible && s.auto_refresh) {
+                continue;
+            }
+        }
+        let Ok(text) = app.clipboard().read_text() else {
+            continue;
+        };
+        {
+            let mut s = state.0.lock().unwrap();
+            if !s.overlay_visible || s.last_clipboard.as_deref() == Some(text.as_str()) {
+                continue;
+            }
+            s.last_clipboard = Some(text.clone());
+        }
+        if let Ok(assessment) = assess(&text) {
+            let _ = app.emit_to("overlay", "overlay:result", &assessment);
+        }
+    });
 }
 
 /// One hotkey press: at most one clipboard read, then parse, assess, show.
@@ -206,7 +255,11 @@ fn on_hotkey(app: &AppHandle) {
         let _ = app.emit_to("overlay", "overlay:result", &assessment);
         // show() without set_focus(): the game keeps keyboard focus.
         let _ = w.show();
-        state.0.lock().unwrap().overlay_visible = true;
+        {
+            let mut s = state.0.lock().unwrap();
+            s.overlay_visible = true;
+            s.last_clipboard = Some(text);
+        }
         notify_status(app);
     }
 }
@@ -230,6 +283,7 @@ pub fn run() {
                 .is_ok();
             app.state::<AppState>().0.lock().unwrap().hotkey_registered = registered;
             restore_overlay_position(app.handle());
+            watch_clipboard(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -237,6 +291,7 @@ pub fn run() {
             get_status,
             set_mock_game,
             set_manual_ready,
+            set_auto_refresh,
             list_samples,
             copy_sample,
             hide_overlay

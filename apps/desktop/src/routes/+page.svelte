@@ -2,7 +2,15 @@
   import { onMount } from 'svelte';
   import { listen } from '@tauri-apps/api/event';
   import ResultCard from '$lib/ResultCard.svelte';
-  import { assessText, copySample, getStatus, listSamples, setManualReady, setMockGame } from '$lib/api';
+  import {
+    assessText,
+    copySample,
+    getStatus,
+    listSamples,
+    setAutoRefresh,
+    setManualReady,
+    setMockGame
+  } from '$lib/api';
   import type { Assessment, AppStatus, SampleInfo } from '$lib/types';
 
   let status = $state<AppStatus | null>(null);
@@ -72,11 +80,20 @@
           />
           수동으로 오버레이 준비
         </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={status.autoRefresh}
+            onchange={(e) => setAutoRefresh(e.currentTarget.checked).then((s) => (status = s))}
+          />
+          오버레이가 떠 있는 동안 복사하면 자동 갱신
+        </label>
         <button disabled title="0A단계에서 공식 경로 확인 후 구현">공식 게임 시작 (예정)</button>
       </div>
       <p class="muted small">
         게임을 켜지 않아도 됩니다. 위 두 옵션 중 하나를 켜면 핫키가 동작합니다. 핫키를 누르면
-        클립보드를 한 번만 읽고, 아이템이 아니면 아무것도 하지 않습니다.
+        클립보드를 읽고, 아이템이 아니면 아무것도 하지 않습니다. 오버레이가 떠 있는 동안에는
+        Ctrl+C로 새 아이템을 복사하면 자동으로 갱신됩니다(키 입력을 대신 보내지는 않습니다).
       </p>
     {:else}
       <p class="muted">상태 불러오는 중…</p>

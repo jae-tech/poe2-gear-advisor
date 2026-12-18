@@ -74,6 +74,7 @@ export interface AppStatus {
   gameRunning: boolean;
   hotkey: string;
   hotkeyRegistered: boolean;
+  autoRefresh: boolean;
 }
 
 export interface SampleInfo {
