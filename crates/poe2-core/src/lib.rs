@@ -6,6 +6,7 @@
 //! - [`parser`]: copied item text → [`model::Item`]
 //! - [`catalog`]: localized modifier templates → canonical stat ids
 //! - [`compare`]: Build Fit Engine (candidate vs equipped item)
+//! - [`trade`]: copyable trade-site search checklist
 //! - [`verdict`]: equip / sell / salvage / keep / hold decision
 //! - [`value`]: Item Value Engine (item on its own, no build, no price)
 
@@ -13,6 +14,7 @@ pub mod catalog;
 pub mod compare;
 pub mod model;
 pub mod parser;
+pub mod trade;
 pub mod value;
 pub mod verdict;
 

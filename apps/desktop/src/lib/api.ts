@@ -34,8 +34,9 @@ export const clearEquipment = (slot: string) => invoke<BuildProfile>('clear_equi
 export const saveLauncherSettings = (
   mode: 'mock' | 'real',
   processNames: string,
-  launcherUrl: string | null
-) => invoke<AppStatus>('save_launcher_settings', { mode, processNames, launcherUrl });
+  launcherUrl: string | null,
+  tradeUrl: string | null
+) => invoke<AppStatus>('save_launcher_settings', { mode, processNames, launcherUrl, tradeUrl });
 export const openOfficialPage = () => invoke<void>('open_official_page');
 export const findGameProcesses = () => invoke<string[]>('find_game_processes');
 export const getLlmConfig = () => invoke<LlmConfig>('get_llm_config');
@@ -44,3 +45,5 @@ export const testLlmConnection = (config: LlmConfig) =>
   invoke<string[]>('test_llm_connection', { config });
 export const llmExplain = () => invoke<number>('llm_explain');
 export const llmCancel = () => invoke<void>('llm_cancel');
+export const copyTradeChecklist = () => invoke<string>('copy_trade_checklist');
+export const openTradeSite = () => invoke<void>('open_trade_site');

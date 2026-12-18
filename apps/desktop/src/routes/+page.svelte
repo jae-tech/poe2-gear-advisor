@@ -3,6 +3,7 @@
   import { listen } from '@tauri-apps/api/event';
   import ResultCard from '$lib/ResultCard.svelte';
   import AiExplain from '$lib/AiExplain.svelte';
+  import TradeHelper from '$lib/TradeHelper.svelte';
   import {
     assessText,
     copySample,
@@ -26,6 +27,7 @@
   let mode = $state<'mock' | 'real'>('mock');
   let processNames = $state('');
   let launcherUrl = $state('');
+  let tradeUrl = $state('');
   let launcherMsg = $state<string | null>(null);
   let found = $state<string[] | null>(null);
 
@@ -33,12 +35,13 @@
     mode = s.gameMode;
     processNames = s.processNames.join(', ');
     launcherUrl = s.launcherUrl ?? '';
+    tradeUrl = s.tradeUrl ?? '';
   }
 
   async function saveLauncher() {
     launcherMsg = null;
     try {
-      status = await saveLauncherSettings(mode, processNames, launcherUrl || null);
+      status = await saveLauncherSettings(mode, processNames, launcherUrl || null, tradeUrl || null);
       launcherMsg = '저장했습니다.';
     } catch (e) {
       launcherMsg = String(e);
@@ -157,6 +160,10 @@
         공식 홈페이지 주소 (https, daum.net · kakaogames.com · kakao.com · pathofexile.com 도메인만)
         <input bind:value={launcherUrl} placeholder="공식 POE2 홈페이지 주소를 브라우저에서 복사해 붙여넣기" />
       </label>
+      <label>
+        공식 거래소 주소 (같은 도메인 제한, 거래소 열기 버튼용)
+        <input bind:value={tradeUrl} placeholder="공식 POE2 거래소 페이지 주소를 브라우저에서 복사해 붙여넣기" />
+      </label>
     </div>
     <div class="buttons">
       <button onclick={saveLauncher}>저장</button>
@@ -189,7 +196,7 @@
     <textarea bind:value={pasted} rows="8" placeholder="Ctrl+C로 복사한 아이템 텍스트를 붙여넣으세요"></textarea>
     <div class="buttons"><button onclick={() => run(pasted)} disabled={!pasted.trim()}>감정</button></div>
     {#if error}<p class="err">{error}</p>{/if}
-    {#if assessment}<ResultCard data={assessment} /><AiExplain data={assessment} />{/if}
+    {#if assessment}<ResultCard data={assessment} /><TradeHelper data={assessment} /><AiExplain data={assessment} />{/if}
   </section>
 </main>
 

@@ -485,6 +485,8 @@ struct LauncherSettings {
     game_mode: GameMode,
     process_names: Vec<String>,
     launcher_url: Option<String>,
+    #[serde(default)]
+    trade_url: Option<String>,
 }
 
 fn settings_path(app: &AppHandle) -> Option<std::path::PathBuf> {
@@ -523,6 +525,9 @@ fn load_launcher_file(app: &AppHandle) {
     s.launcher_url = saved
         .launcher_url
         .and_then(|u| launcher::validate_official_url(&u).ok());
+    s.trade_url = saved
+        .trade_url
+        .and_then(|u| launcher::validate_official_url(&u).ok());
 }
 
 #[tauri::command]
@@ -532,6 +537,7 @@ fn save_launcher_settings(
     mode: GameMode,
     process_names: String,
     launcher_url: Option<String>,
+    trade_url: Option<String>,
 ) -> Result<AppStatus, String> {
     let names = launcher::parse_process_names(&process_names);
     if names.is_empty() {
@@ -545,8 +551,17 @@ fn save_launcher_settings(
         Some(u) => Some(launcher::validate_official_url(u)?),
         None => None,
     };
+    let trade = match trade_url
+        .as_deref()
+        .map(str::trim)
+        .filter(|u| !u.is_empty())
+    {
+        Some(u) => Some(launcher::validate_official_url(u)?),
+        None => None,
+    };
     let status = {
         let mut s = state.0.lock().unwrap();
+        s.trade_url = trade.clone();
         s.game_mode = mode;
         s.process_names = names.clone();
         s.launcher_url = url.clone();
@@ -559,6 +574,7 @@ fn save_launcher_settings(
             game_mode: mode,
             process_names: names,
             launcher_url: url,
+            trade_url: trade,
         },
     )?;
     notify_status(&app);
@@ -597,6 +613,43 @@ fn running_process_names() -> Vec<String> {
         .values()
         .map(|p| p.name().to_string_lossy().into_owned())
         .collect()
+}
+
+/// Opens the saved official trade page. Nothing is added to the address: the
+/// player pastes the checklist and sets the search by hand.
+#[tauri::command]
+fn open_trade_site(app: AppHandle, state: State<AppState>) -> Result<(), String> {
+    let url =
+        state.0.lock().unwrap().trade_url.clone().ok_or(
+            "거래소 주소가 설정되지 않았습니다. 런처 화면에서 공식 거래소 주소를 저장하세요.",
+        )?;
+    let url = launcher::validate_official_url(&url)?;
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
+/// Builds the search checklist for the current item, copies it to the
+/// clipboard (a click by the player) and returns the text for the preview.
+#[tauri::command]
+fn copy_trade_checklist(app: AppHandle, llm: State<LlmState>) -> Result<String, String> {
+    let a = llm
+        .last
+        .lock()
+        .unwrap()
+        .clone()
+        .ok_or("복사할 아이템이 없습니다. 먼저 아이템을 감정하세요.")?;
+    let text = poe2_core::trade::build_checklist(
+        &a.item,
+        &a.result,
+        &engine().catalog,
+        poe2_core::trade::DEFAULT_MARGIN,
+    )
+    .to_text();
+    app.clipboard()
+        .write_text(text.clone())
+        .map_err(|e| e.to_string())?;
+    Ok(text)
 }
 
 /// Lists running processes that look like Path of Exile, so the player can
@@ -850,6 +903,8 @@ pub fn run() {
             llm_cancel,
             save_launcher_settings,
             open_official_page,
+            open_trade_site,
+            copy_trade_checklist,
             find_game_processes,
             list_archetypes,
             list_stats,

@@ -37,6 +37,7 @@ pub struct AppStatus {
     pub auto_refresh: bool,
     pub process_names: Vec<String>,
     pub launcher_url: Option<String>,
+    pub trade_url: Option<String>,
 }
 
 #[derive(Debug)]
@@ -52,6 +53,7 @@ pub struct Inner {
     pub last_clipboard: Option<String>,
     pub process_names: Vec<String>,
     pub launcher_url: Option<String>,
+    pub trade_url: Option<String>,
     /// Set by the process monitor while in `Real` mode.
     pub real_game_running: bool,
 }
@@ -73,6 +75,7 @@ impl AppState {
                 .map(|s| s.to_string())
                 .collect(),
             launcher_url: None,
+            trade_url: None,
             real_game_running: false,
         }))
     }
@@ -118,6 +121,7 @@ impl Inner {
             auto_refresh: self.auto_refresh,
             process_names: self.process_names.clone(),
             launcher_url: self.launcher_url.clone(),
+            trade_url: self.trade_url.clone(),
         }
     }
 }

@@ -3,6 +3,7 @@
   import { listen } from '@tauri-apps/api/event';
   import ResultCard from '$lib/ResultCard.svelte';
   import AiExplain from '$lib/AiExplain.svelte';
+  import TradeHelper from '$lib/TradeHelper.svelte';
   import { hideOverlay } from '$lib/api';
   import type { Assessment } from '$lib/types';
 
@@ -28,6 +29,7 @@
   </div>
   {#if data}
     <ResultCard {data} />
+    <TradeHelper {data} />
     <AiExplain {data} />
   {:else}
     <p class="muted">핫키를 누르면 클립보드의 아이템을 감정합니다.</p>

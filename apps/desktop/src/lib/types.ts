@@ -131,6 +131,7 @@ export interface AppStatus {
   autoRefresh: boolean;
   processNames: string[];
   launcherUrl: string | null;
+  tradeUrl: string | null;
 }
 
 export interface SampleInfo {
