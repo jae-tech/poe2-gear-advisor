@@ -10,6 +10,7 @@ use poe2_core::{
     ItemValueResult, Verdict, VerdictContext,
 };
 use poe2_llm::{LlmConfig, LlmEvent, Provider};
+use poe2_market::{MarketClient, MarketConfig, MarketSummary};
 use serde::Serialize;
 use state::{AppState, AppStatus, GameMode, DEFAULT_HOTKEY};
 use std::collections::BTreeMap;
@@ -19,6 +20,14 @@ use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, State};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 use tauri_plugin_opener::OpenerExt;
+
+/// Optional trade-site price lookup. Off by default; the config is saved,
+/// the client (rate limiter, cache) lives in memory.
+struct MarketState {
+    config: Mutex<MarketConfig>,
+    client: Arc<MarketClient>,
+    busy: AtomicBool,
+}
 
 #[derive(Serialize, Clone)]
 struct Assessment {
@@ -401,6 +410,91 @@ fn save_llm_config(
     *llm.config.lock().unwrap() = config.clone();
     let _ = app.emit("llm-config-changed", ());
     Ok(config)
+}
+
+const MARKET_FILE: &str = "market_config.json";
+
+fn market_path(app: &AppHandle) -> Option<std::path::PathBuf> {
+    app.path()
+        .app_config_dir()
+        .ok()
+        .map(|d| d.join(MARKET_FILE))
+}
+
+fn load_market_config(app: &AppHandle) -> MarketConfig {
+    market_path(app)
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .and_then(|t| serde_json::from_str::<MarketConfig>(&t).ok())
+        .map(|mut c| {
+            // A hand-edited file must not hold an unusable league or count.
+            c.max_listings = c.max_listings.clamp(1, 10);
+            if poe2_market::config::validate_league(&c.league).is_err() {
+                c.enabled = false;
+            }
+            c
+        })
+        .unwrap_or_default()
+}
+
+#[tauri::command]
+fn get_market_config(market: State<MarketState>) -> MarketConfig {
+    market.config.lock().unwrap().clone()
+}
+
+#[tauri::command]
+fn save_market_config(
+    app: AppHandle,
+    market: State<MarketState>,
+    mut config: MarketConfig,
+) -> Result<MarketConfig, String> {
+    config.max_listings = config.max_listings.clamp(1, 10);
+    config.league =
+        poe2_market::config::validate_league(&config.league).map_err(|e| e.to_string())?;
+    let path = market_path(&app).ok_or("설정 폴더를 찾을 수 없습니다")?;
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    let json = serde_json::to_string_pretty(&config).map_err(|e| e.to_string())?;
+    std::fs::write(&path, json).map_err(|e| e.to_string())?;
+    *market.config.lock().unwrap() = config.clone();
+    Ok(config)
+}
+
+/// Looks up asking prices for the current item. Only runs when the player
+/// clicks the button and has turned the feature on; one lookup at a time.
+#[tauri::command]
+async fn market_lookup(
+    market: State<'_, MarketState>,
+    llm: State<'_, LlmState>,
+) -> Result<MarketSummary, String> {
+    let config = market.config.lock().unwrap().clone();
+    if !config.enabled {
+        return Err("시세 조회가 꺼져 있습니다. 설정에서 켜 주세요.".into());
+    }
+    let a = llm
+        .last
+        .lock()
+        .unwrap()
+        .clone()
+        .ok_or("조회할 아이템이 없습니다. 먼저 아이템을 감정하세요.")?;
+    let checklist = poe2_core::trade::build_checklist(
+        &a.item,
+        &a.result,
+        &engine().catalog,
+        poe2_core::trade::DEFAULT_MARGIN,
+    );
+    if market.busy.swap(true, Ordering::SeqCst) {
+        return Err("이미 조회 중입니다.".into());
+    }
+    let client = market.client.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        client.lookup(&config, &checklist.base_type, &checklist.mods)
+    })
+    .await;
+    market.busy.store(false, Ordering::SeqCst);
+    result
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
 }
 
 /// Connection test with the values currently typed in the form (not yet saved).
@@ -869,6 +963,11 @@ pub fn run() {
             current: Mutex::new(None),
             next_id: AtomicU64::new(0),
         })
+        .manage(MarketState {
+            config: Mutex::new(MarketConfig::default()),
+            client: Arc::new(MarketClient::new()),
+            busy: AtomicBool::new(false),
+        })
         .manage(ProfileState(Mutex::new(BuildProfile::default())))
         .setup(|app| {
             let handle = app.handle().clone();
@@ -887,6 +986,7 @@ pub fn run() {
             watch_clipboard(app.handle().clone());
             load_launcher_file(app.handle());
             *app.state::<LlmState>().config.lock().unwrap() = load_llm_config(app.handle());
+            *app.state::<MarketState>().config.lock().unwrap() = load_market_config(app.handle());
             monitor_game(app.handle().clone());
             Ok(())
         })
@@ -897,6 +997,9 @@ pub fn run() {
             set_manual_ready,
             set_auto_refresh,
             get_llm_config,
+            get_market_config,
+            save_market_config,
+            market_lookup,
             save_llm_config,
             test_llm_connection,
             llm_explain,

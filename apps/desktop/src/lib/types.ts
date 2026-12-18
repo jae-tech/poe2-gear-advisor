@@ -157,3 +157,35 @@ export interface LlmEvent {
   tokens: number | null;
   message: string | null;
 }
+
+export type TradeHost = 'global' | 'koKakao' | 'koDaum';
+
+export interface MarketConfig {
+  enabled: boolean;
+  host: TradeHost;
+  league: string;
+  maxListings: number;
+}
+
+export interface CurrencyStat {
+  currency: string;
+  count: number;
+  min: number;
+  median: number;
+  max: number;
+}
+
+export interface MarketSummary {
+  kind: string;
+  league: string;
+  host: string;
+  lookedUpAt: number;
+  totalMatches: number;
+  sampleCount: number;
+  unpricedSkipped: number;
+  byCurrency: CurrencyStat[];
+  searchedMods: string[];
+  skippedMods: string[];
+  caution: string | null;
+  fromCache: boolean;
+}

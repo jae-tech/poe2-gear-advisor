@@ -2729,6 +2729,7 @@ version = "0.1.0"
 dependencies = [
  "poe2-core",
  "poe2-llm",
+ "poe2-market",
  "serde",
  "serde_json",
  "sysinfo",

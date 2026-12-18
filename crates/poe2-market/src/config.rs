@@ -8,9 +8,9 @@ use crate::client::MarketError;
 #[serde(rename_all = "camelCase")]
 pub enum TradeHost {
     /// pathofexile.com (international)
-    #[default]
     Global,
     /// poe.kakaogames.com (Korea, current)
+    #[default]
     KoKakao,
     /// poe.game.daum.net (Korea, previous address)
     KoDaum,
@@ -46,7 +46,7 @@ impl Default for MarketConfig {
     fn default() -> Self {
         Self {
             enabled: false,
-            host: TradeHost::Global,
+            host: TradeHost::KoKakao,
             league: "Standard".into(),
             max_listings: 10,
         }

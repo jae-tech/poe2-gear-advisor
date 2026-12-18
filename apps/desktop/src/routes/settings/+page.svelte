@@ -1,7 +1,18 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { getLlmConfig, saveLlmConfig, testLlmConnection } from '$lib/api';
-  import type { LlmConfig, LlmProvider } from '$lib/types';
+  import {
+    getLlmConfig,
+    saveLlmConfig,
+    testLlmConnection,
+    getMarketConfig,
+    saveMarketConfig
+  } from '$lib/api';
+  import type { LlmConfig, LlmProvider, MarketConfig, TradeHost } from '$lib/types';
+
+  let market = $state<MarketConfig | null>(null);
+  let marketMsg = $state<string | null>(null);
+  let marketErr = $state<string | null>(null);
+  let understood = $state(false);
 
   let config = $state<LlmConfig | null>(null);
   let models = $state<string[]>([]);
@@ -17,6 +28,8 @@
 
   onMount(async () => {
     config = await getLlmConfig();
+    market = await getMarketConfig();
+    understood = market.enabled;
   });
 
   function providerChanged(p: LlmProvider) {
@@ -53,6 +66,17 @@
         ? `연결됐습니다. 모델 ${models.length}개를 찾았습니다.`
         : '연결됐지만 모델 목록이 비어 있습니다. 모델 이름을 직접 입력하세요.';
     });
+
+  async function saveMarket() {
+    marketMsg = null;
+    marketErr = null;
+    try {
+      market = await saveMarketConfig({ ...market!, enabled: market!.enabled && understood });
+      marketMsg = '저장했습니다.';
+    } catch (e) {
+      marketErr = String(e);
+    }
+  }
 </script>
 
 <main>
@@ -118,6 +142,49 @@
       {#if err}<p class="err">{err}</p>{/if}
     </section>
   {/if}
+  {#if market}
+    <h1>시세 조회 (선택, 기본 꺼짐)</h1>
+    <section class="panel form">
+      <p class="warn small">
+        거래소 웹사이트의 내부 API를 사용합니다. GGG는 문서화되지 않은 내부 API 사용을 이용약관 위반으로
+        보고 있어(개발자 문서), 사용 시 제재를 받을 가능성을 사용자가 감수해야 합니다. 카카오게임즈의 약관은
+        확인하지 못했습니다.
+      </p>
+      <p class="muted small">
+        안전장치: 켜도 "시세 조회" 버튼을 누를 때만 요청하고, 한 번에 최대 3회(옵션 목록은 처음 한 번)
+        보냅니다. 서버가 알려주는 요청 제한을 지키고, 제한(429)에 걸리면 자동 재시도하지 않습니다. 로그인 정보와
+        쿠키는 보내지 않고, 매물 가격만 읽습니다. 결과는 5분간 저장됩니다. 아직 실제 사이트와 연결해 본 적이
+        없어서 주소나 형식이 다르면 오류가 날 수 있습니다.
+      </p>
+      <label class="check">
+        <input type="checkbox" bind:checked={understood} />
+        위험을 이해했습니다
+      </label>
+      <label class="check">
+        <input type="checkbox" bind:checked={market.enabled} disabled={!understood} />
+        시세 조회 사용
+      </label>
+      <div class="row">
+        <label>거래소
+          <select bind:value={market.host}>
+            <option value="koKakao">한국 (poe.kakaogames.com)</option>
+            <option value="koDaum">한국 이전 주소 (poe.game.daum.net)</option>
+            <option value="global">글로벌 (pathofexile.com)</option>
+          </select>
+        </label>
+        <label>리그 이름
+          <input bind:value={market.league} placeholder="거래소 주소에 나오는 리그 이름" />
+        </label>
+        <label>가져올 매물 수
+          <input type="number" min="1" max="10" bind:value={market.maxListings} />
+        </label>
+      </div>
+      <p class="muted small">리그 이름은 거래소 페이지 주소의 <code>/trade2/search/poe2/</code> 뒤에 나오는 이름을 그대로 쓰세요.</p>
+      <div class="row"><button onclick={saveMarket}>저장</button></div>
+      {#if marketMsg}<p class="ok">{marketMsg}</p>{/if}
+      {#if marketErr}<p class="err">{marketErr}</p>{/if}
+    </section>
+  {/if}
 </main>
 
 <style>
@@ -126,6 +193,7 @@
   label { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
   input, select { background: #101216; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; font: inherit; }
   .row { display: flex; gap: 12px; align-items: flex-end; }
+  .check { flex-direction: row; align-items: center; gap: 8px; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; }
   .small { font-size: 12px; margin: 0; }
   .warn { color: var(--warn); }

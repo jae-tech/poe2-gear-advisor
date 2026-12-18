@@ -5,6 +5,8 @@ import type {
   ArchetypeInfo,
   BuildProfile,
   LlmConfig,
+  MarketConfig,
+  MarketSummary,
   SampleInfo,
   StatInfo
 } from './types';
@@ -47,3 +49,8 @@ export const llmExplain = () => invoke<number>('llm_explain');
 export const llmCancel = () => invoke<void>('llm_cancel');
 export const copyTradeChecklist = () => invoke<string>('copy_trade_checklist');
 export const openTradeSite = () => invoke<void>('open_trade_site');
+
+export const getMarketConfig = () => invoke<MarketConfig>('get_market_config');
+export const saveMarketConfig = (config: MarketConfig) =>
+  invoke<MarketConfig>('save_market_config', { config });
+export const marketLookup = () => invoke<MarketSummary>('market_lookup');

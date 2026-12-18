@@ -9,7 +9,9 @@ use serde_json::Value;
 /// Lowercases, drops a leading `+`, and collapses whitespace so
 /// `+# to maximum Life` and `# to maximum Life` compare equal.
 pub fn normalize(text: &str) -> String {
-    let t = text.trim().trim_start_matches('+').trim();
+    // The site writes `#% increased ...`, we may write `+#` after a label too
+    // (Korean: `최대 생명력 +#`), so every `+#` becomes `#`.
+    let t = text.trim().trim_start_matches('+').replace("+#", "#");
     t.split_whitespace()
         .collect::<Vec<_>>()
         .join(" ")

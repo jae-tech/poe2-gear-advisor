@@ -1,5 +1,6 @@
 <script lang="ts">
   import { copyTradeChecklist, openTradeSite } from './api';
+  import MarketPanel from './MarketPanel.svelte';
   import type { Assessment } from './types';
 
   let { data }: { data: Assessment } = $props();
@@ -52,6 +53,7 @@
       <pre>{preview}</pre>
     </details>
   {/if}
+  <MarketPanel {data} />
 </section>
 
 <style>

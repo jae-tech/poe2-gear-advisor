@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 
 use poe2_core::trade::TradeMod;
-use poe2_market::{MarketClient, MarketConfig, MarketError};
+use poe2_market::{MarketClient, MarketConfig, MarketError, TradeHost};
 
 #[derive(Clone)]
 struct Route {
@@ -145,6 +145,7 @@ fn mods() -> Vec<TradeMod> {
 fn cfg() -> MarketConfig {
     MarketConfig {
         enabled: true,
+        host: TradeHost::Global,
         league: "Dawn of the Hunt".into(),
         ..Default::default()
     }
@@ -348,4 +349,20 @@ fn disabled_and_bad_league_never_send_anything() {
         Err(MarketError::Config(_))
     ));
     assert!(mock.log.lock().unwrap().is_empty());
+}
+
+#[test]
+fn korean_host_matches_korean_stat_text() {
+    let ko_stats = r##"{"result":[{"id":"explicit","entries":[
+      {"id":"explicit.stat_life","text":"최대 생명력 #","type":"explicit"}]}]}"##;
+    let mut routes = happy_routes();
+    routes[0].response = http("200 OK", "", ko_stats);
+    let mock = serve(routes);
+    let mut c = cfg();
+    c.host = TradeHost::KoKakao;
+    let s = MarketClient::new()
+        .lookup_with_base(&mock.base, &c, "Ruby Ring", &mods())
+        .unwrap();
+    assert_eq!(s.searched_mods.len(), 1);
+    assert_eq!(s.skipped_mods.len(), 1);
 }
