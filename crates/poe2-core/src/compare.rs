@@ -1,0 +1,254 @@
+//! Build Fit Engine (stage 2B): compares a candidate item with the equipped
+//! item in the same slot, against a user-written build profile.
+//!
+//! Only plain, summable stats are compared. Final character resistances or
+//! DPS are never computed: totals cover just the equipment the player has
+//! registered, and warnings say so.
+
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+use crate::catalog::ModCatalog;
+use crate::model::*;
+
+pub const COMPARE_VERSION: &str = "compare-0.1.0";
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BuildProfile {
+    pub id: String,
+    pub name: String,
+    pub league: String,
+    pub main_skill: Option<String>,
+    /// canonical stat id → how much the player cares (any positive number).
+    pub weights: BTreeMap<String, f64>,
+    /// canonical stat id → minimum total wanted across registered equipment.
+    pub thresholds: BTreeMap<String, f64>,
+    /// Equipment slot key (`ring1`, `ring2`, `amulet`, ...) → item.
+    pub equipment: BTreeMap<String, Item>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StatDelta {
+    pub canonical_stat_id: String,
+    pub before: f64,
+    pub after: f64,
+    pub delta: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TargetWarning {
+    pub canonical_stat_id: String,
+    pub target: f64,
+    pub total_before: f64,
+    pub total_after: f64,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ComparisonResult {
+    /// Equipment slot key that was compared.
+    pub slot: String,
+    /// False when the candidate cannot go in that slot; other fields are empty.
+    pub compatible: bool,
+    pub raw_delta: Vec<StatDelta>,
+    pub target_warnings: Vec<TargetWarning>,
+    /// Weighted sum of normalised deltas; `None` when nothing is weighted.
+    pub score: Option<f64>,
+    pub reasons: Vec<String>,
+    /// Modifier lines that could not be compared (not in the catalog).
+    pub unsupported: Vec<String>,
+    pub engine_version: String,
+}
+
+/// Returns the slot group (`ring`) for an equipment key (`ring2`).
+pub fn slot_group(key: &str) -> &str {
+    key.trim_end_matches(|c: char| c.is_ascii_digit())
+}
+
+/// Sums supported stats of an item. Two-value mods ("Adds 3 to 5") count as
+/// their average. Implicit modifiers are included; they are part of the item.
+pub fn stat_totals(item: &Item) -> BTreeMap<String, f64> {
+    let mut totals = BTreeMap::new();
+    for m in &item.mods {
+        if matches!(m.kind, ModKind::Enchant | ModKind::Unknown) {
+            continue;
+        }
+        let Some(id) = &m.canonical_stat_id else {
+            continue;
+        };
+        if m.values.is_empty() {
+            continue;
+        }
+        let v = m.values.iter().sum::<f64>() / m.values.len() as f64;
+        *totals.entry(id.clone()).or_insert(0.0) += v;
+    }
+    totals
+}
+
+fn unsupported_lines(item: &Item) -> Vec<String> {
+    item.mods
+        .iter()
+        .filter(|m| m.canonical_stat_id.is_none())
+        .map(|m| m.text.clone())
+        .chain(item.unknown_lines.iter().cloned())
+        .collect()
+}
+
+pub fn compare_item(
+    profile: &BuildProfile,
+    slot_key: &str,
+    candidate: &Item,
+    catalog: &ModCatalog,
+) -> ComparisonResult {
+    let mut result = ComparisonResult {
+        slot: slot_key.to_string(),
+        compatible: true,
+        raw_delta: Vec::new(),
+        target_warnings: Vec::new(),
+        score: None,
+        reasons: Vec::new(),
+        unsupported: unsupported_lines(candidate),
+        engine_version: COMPARE_VERSION.to_string(),
+    };
+
+    let group = slot_group(slot_key);
+    if candidate.slot.as_deref() != Some(group) {
+        result.compatible = false;
+        result.unsupported.clear();
+        result.reasons.push(format!(
+            "이 아이템({})은 '{}' 슬롯에 장착할 수 없습니다.",
+            candidate.item_class.as_deref().unwrap_or("알 수 없음"),
+            slot_key
+        ));
+        return result;
+    }
+
+    let current = profile.equipment.get(slot_key);
+    let before_item = current.map(stat_totals).unwrap_or_default();
+    let after_item = stat_totals(candidate);
+    if let Some(cur) = current {
+        for l in unsupported_lines(cur) {
+            result.unsupported.push(format!("(현재 장비) {l}"));
+        }
+    } else {
+        result.reasons.push(format!(
+            "'{slot_key}' 슬롯에 등록된 장비가 없어 빈 슬롯과 비교합니다."
+        ));
+    }
+
+    // Per-stat deltas.
+    let mut ids: Vec<&String> = before_item.keys().chain(after_item.keys()).collect();
+    ids.sort();
+    ids.dedup();
+    for id in ids {
+        let before = before_item.get(id).copied().unwrap_or(0.0);
+        let after = after_item.get(id).copied().unwrap_or(0.0);
+        if (after - before).abs() > f64::EPSILON {
+            result.raw_delta.push(StatDelta {
+                canonical_stat_id: id.clone(),
+                before,
+                after,
+                delta: after - before,
+            });
+        }
+    }
+
+    // Totals across all registered equipment, with this slot swapped.
+    let mut totals_before: BTreeMap<String, f64> = BTreeMap::new();
+    for item in profile.equipment.values() {
+        for (id, v) in stat_totals(item) {
+            *totals_before.entry(id).or_insert(0.0) += v;
+        }
+    }
+    let mut totals_after = totals_before.clone();
+    for d in &result.raw_delta {
+        *totals_after
+            .entry(d.canonical_stat_id.clone())
+            .or_insert(0.0) += d.delta;
+    }
+    for (id, &target) in &profile.thresholds {
+        let b = totals_before.get(id).copied().unwrap_or(0.0);
+        let a = totals_after.get(id).copied().unwrap_or(0.0);
+        let msg = if a < target && a < b {
+            Some(format!(
+                "{id}: 등록 장비 합계 {b:.0} → {a:.0}, 목표 {target:.0}에 {:.0} 부족합니다.",
+                target - a
+            ))
+        } else if a < target && b >= target {
+            Some(format!(
+                "{id}: 목표 {target:.0} 아래로 내려갑니다 ({a:.0})."
+            ))
+        } else {
+            None
+        };
+        if let Some(message) = msg {
+            result.target_warnings.push(TargetWarning {
+                canonical_stat_id: id.clone(),
+                target,
+                total_before: b,
+                total_after: a,
+                message,
+            });
+        }
+    }
+    if !result.target_warnings.is_empty() || !profile.thresholds.is_empty() {
+        result.reasons.push(
+            "목표 합계는 등록한 장비만 더한 값이며 캐릭터의 최종 수치가 아닙니다.".to_string(),
+        );
+    }
+
+    // Score: normalise by the catalog reference value so units do not mix.
+    let mut weighted = false;
+    let mut score = 0.0;
+    for d in &result.raw_delta {
+        let Some(&w) = profile.weights.get(&d.canonical_stat_id) else {
+            continue;
+        };
+        let reference = catalog
+            .get(&d.canonical_stat_id)
+            .and_then(|def| def.reference_max)
+            .filter(|r| *r > 0.0);
+        let Some(reference) = reference else {
+            result.unsupported.push(format!(
+                "{}: 기준값이 없어 점수에서 제외했습니다.",
+                d.canonical_stat_id
+            ));
+            continue;
+        };
+        weighted = true;
+        score += w * d.delta / reference;
+    }
+    if weighted {
+        result.score = Some((score * 100.0).round() / 100.0);
+    }
+
+    // Deterministic reason lines.
+    let better = result.raw_delta.iter().filter(|d| d.delta > 0.0).count();
+    let worse = result.raw_delta.iter().filter(|d| d.delta < 0.0).count();
+    result
+        .reasons
+        .push(format!("변화: 증가 {better}개, 감소 {worse}개."));
+    if let Some(s) = result.score {
+        result.reasons.push(if s > 0.0 {
+            "프로필 가중치 기준으로 후보가 더 낫습니다.".to_string()
+        } else if s < 0.0 {
+            "프로필 가중치 기준으로 현재 장비가 더 낫습니다.".to_string()
+        } else {
+            "프로필 가중치 기준으로 차이가 없습니다.".to_string()
+        });
+    } else {
+        result
+            .reasons
+            .push("가중치를 둔 옵션이 없어 점수를 내지 않았습니다.".to_string());
+    }
+    if !result.target_warnings.is_empty() {
+        result
+            .reasons
+            .push("목표 미달 경고가 있으면 점수보다 먼저 확인하세요.".to_string());
+    }
+    result
+}

@@ -10,6 +10,7 @@ crates/poe2-core/
   src/model.rs                # Item, Mod, Requirements 등 DTO (serde, camelCase)
   src/parser.rs               # 복사 텍스트 → Item (한/영, 고급 복사 Ctrl+Alt+C 지원)
   src/catalog.rs              # 옵션 템플릿(#) → canonical stat id
+  src/compare.rs              # Build Fit Engine: 후보 vs 장착 장비 (스탯 차이, 목표 미달 경고)
   src/value.rs                # Item Value Engine (빌드·시세와 무관한 자체 감정)
   data/mod_catalog.json       # 반지·목걸이 우선 옵션 사전 25종
   data/value_rules.json       # 빌드 유형 6종, 시너지/상충 규칙 (가설 값)
@@ -38,6 +39,14 @@ cargo run -p poe2-core --example assess -- crates/poe2-core/tests/fixtures/en/ri
 - 희귀 아이템, 확인됨, 지원 슬롯(반지·목걸이)일 때만 점수를 냅니다. 인식 못 한 옵션이 1/3을 넘으면 점수를 생략하고 '판단 보류'입니다.
 - 등급 A≥80, B≥65, C≥45, D. 65점 이상이면 판매/보관 검토, 30점 미만이고 미확인 줄이 없을 때만 상점 처분 후보입니다.
 - 규칙이 검증 전 가설이라 신뢰도는 최대 '중간'으로 제한합니다. 감정 점수는 가격이 아니며 결과에는 항상 `시세 미확인`이 붙습니다.
+
+## 장비 비교 (2B)
+
+- 같은 슬롯 그룹(`ring1`/`ring2` → `ring`)만 비교하고, 다르면 `compatible: false`.
+- 지원 스탯만 합산하며 두 값 옵션은 평균으로 계산합니다. 인식 못 한 줄은 `unsupported`에 남깁니다.
+- 프로필의 목표치(예: 화염 저항)는 등록한 장비 합계 기준이며 캐릭터 최종 수치가 아니라고 결과에 표시합니다.
+- 점수는 옵션별 차이를 사전의 기준값으로 나눠 단위를 맞춘 뒤 사용자 가중치를 곱해 더합니다. 최종 DPS·저항은 계산하지 않습니다.
+- 아직 없음: 쌍수/양손 충돌, 로컬 vs 글로벌 모드 구분, 무기 장착 요건(힘·민첩·지능) 검사.
 
 ## 아직 검증되지 않은 것
 
