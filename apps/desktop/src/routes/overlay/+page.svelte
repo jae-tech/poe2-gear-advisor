@@ -21,7 +21,10 @@
 </script>
 
 <div class="frame">
-  <button class="close" onclick={hideOverlay} aria-label="닫기">✕</button>
+  <div class="bar" data-tauri-drag-region>
+    <span class="title" data-tauri-drag-region>⠿ 끌어서 이동</span>
+    <button class="close" onclick={hideOverlay} aria-label="닫기">✕</button>
+  </div>
   {#if data}
     <ResultCard {data} />
   {:else}
@@ -30,6 +33,8 @@
 </div>
 
 <style>
-  .frame { position: relative; padding: 14px; min-height: 100vh; background: rgba(20, 22, 26, 0.96); border: 1px solid var(--accent); }
-  .close { position: absolute; top: 6px; right: 6px; padding: 0 6px; border: none; background: transparent; color: var(--muted); }
+  .frame { padding: 0 14px 14px; min-height: 100vh; background: rgba(20, 22, 26, 0.96); border: 1px solid var(--accent); }
+  .bar { display: flex; justify-content: space-between; align-items: center; height: 30px; margin: 0 -14px 8px; padding: 0 8px 0 12px; background: #1a1d22; border-bottom: 1px solid var(--line); cursor: move; user-select: none; }
+  .title { color: var(--muted); font-size: 12px; }
+  .close { padding: 0 8px; border: none; background: transparent; color: var(--muted); cursor: pointer; }
 </style>

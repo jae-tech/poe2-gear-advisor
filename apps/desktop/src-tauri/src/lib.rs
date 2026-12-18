@@ -6,7 +6,7 @@ mod state;
 use poe2_core::{parse_item, Item, ItemValueEngine, ItemValueResult};
 use serde::Serialize;
 use state::{AppState, AppStatus, DEFAULT_HOTKEY};
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, State};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
@@ -119,8 +119,68 @@ fn copy_sample(app: AppHandle, id: String) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+const OVERLAY_POS_FILE: &str = "overlay_position.json";
+
+fn overlay_pos_path(app: &AppHandle) -> Option<std::path::PathBuf> {
+    app.path()
+        .app_config_dir()
+        .ok()
+        .map(|d| d.join(OVERLAY_POS_FILE))
+}
+
+/// Remembers where the player dragged the overlay. Only two integers are
+/// stored, in the app's own config folder.
+fn save_overlay_position(app: &AppHandle) {
+    let Some(w) = app.get_webview_window("overlay") else {
+        return;
+    };
+    let (Ok(pos), Some(path)) = (w.outer_position(), overlay_pos_path(app)) else {
+        return;
+    };
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let _ = std::fs::write(path, format!("{{\"x\":{},\"y\":{}}}", pos.x, pos.y));
+}
+
+/// Restores the saved position if it is still on a connected monitor, so a
+/// removed second screen can never leave the overlay out of reach.
+fn restore_overlay_position(app: &AppHandle) {
+    let Some(w) = app.get_webview_window("overlay") else {
+        return;
+    };
+    let Some(path) = overlay_pos_path(app) else {
+        return;
+    };
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return;
+    };
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) else {
+        return;
+    };
+    let (Some(x), Some(y)) = (v["x"].as_i64(), v["y"].as_i64()) else {
+        return;
+    };
+    let (x, y) = (x as i32, y as i32);
+    let on_screen = w.available_monitors().is_ok_and(|ms| {
+        ms.iter().any(|m| {
+            let p = m.position();
+            let sz = m.size();
+            // The top-left corner must be inside, with room to grab the header.
+            x >= p.x
+                && y >= p.y
+                && x < p.x + sz.width as i32 - 60
+                && y < p.y + sz.height as i32 - 40
+        })
+    });
+    if on_screen {
+        let _ = w.set_position(PhysicalPosition::new(x, y));
+    }
+}
+
 #[tauri::command]
 fn hide_overlay(app: AppHandle, state: State<AppState>) {
+    save_overlay_position(&app);
     if let Some(w) = app.get_webview_window("overlay") {
         let _ = w.hide();
     }
@@ -169,6 +229,7 @@ pub fn run() {
                 })
                 .is_ok();
             app.state::<AppState>().0.lock().unwrap().hotkey_registered = registered;
+            restore_overlay_position(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
