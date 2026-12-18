@@ -7,5 +7,8 @@ fn main() {
     let item = parse_item(&std::fs::read_to_string(path).expect("read item")).expect("parse");
     let engine = ItemValueEngine::default();
     let value = engine.assess(&item);
-    print!("{}", build_checklist(&item, &value, &engine.catalog, DEFAULT_MARGIN).to_text());
+    print!(
+        "{}",
+        build_checklist(&item, &value, &engine.catalog, DEFAULT_MARGIN).to_text()
+    );
 }
