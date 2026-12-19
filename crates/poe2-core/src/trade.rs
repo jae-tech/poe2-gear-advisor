@@ -246,7 +246,7 @@ mod tests {
         let p = p.expect("physical damage is searchable");
         assert_eq!((p.current, p.suggested_min), (11.0, 8.0));
         let t = c.to_text();
-        assert!(t.contains("공격에 물리 피해 □~□ 추가 (평균 8 이상)"), "{t}");
+        assert!(t.contains("공격 시 물리 피해 □~□ 추가 (평균 8 이상)"), "{t}");
     }
 
     #[test]

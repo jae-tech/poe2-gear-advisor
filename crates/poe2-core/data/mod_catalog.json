@@ -420,7 +420,7 @@
           "Adds # to # Physical Damage to Attacks"
         ],
         "ko": [
-          "공격에 물리 피해 #~# 추가"
+          "공격 시 물리 피해 #~# 추가", "공격에 물리 피해 #~# 추가"
         ]
       },
       "applicableSlots": [
@@ -444,7 +444,7 @@
           "Adds # to # Fire Damage to Attacks"
         ],
         "ko": [
-          "공격에 화염 피해 #~# 추가"
+          "공격 시 화염 피해 #~# 추가", "공격에 화염 피해 #~# 추가"
         ]
       },
       "applicableSlots": [
@@ -469,7 +469,7 @@
           "Adds # to # Cold Damage to Attacks"
         ],
         "ko": [
-          "공격에 냉기 피해 #~# 추가"
+          "공격 시 냉기 피해 #~# 추가", "공격에 냉기 피해 #~# 추가"
         ]
       },
       "applicableSlots": [
