@@ -94,6 +94,7 @@ export interface ComparisonResult {
   score: number | null;
   reasons: string[];
   unsupported: string[];
+  unscored: string[];
 }
 
 export interface Assessment {

@@ -95,8 +95,14 @@ pub fn decide(item: &Item, value: &ItemValueResult, ctx: &VerdictContext) -> Ver
                     cmp.unsupported.len()
                 ));
             }
+            if !cmp.unscored.is_empty() {
+                reasons.push(format!(
+                    "점수에 반영하지 못한 변화가 있습니다: {}",
+                    cmp.unscored.join(", ")
+                ));
+            }
             return if cmp.target_warnings.is_empty() {
-                let conf = if cmp.unsupported.is_empty() {
+                let conf = if cmp.unsupported.is_empty() && cmp.unscored.is_empty() {
                     Confidence::Medium
                 } else {
                     Confidence::Low
@@ -206,7 +212,7 @@ pub fn decide(item: &Item, value: &ItemValueResult, ctx: &VerdictContext) -> Ver
                 v
             } else {
                 reasons.push(format!(
-                    "감정 {score:.0}점으로 낮지만 인식하지 못한 옵션이 있어 갈기를 권하지 않습니다."
+                    "감정 {score:.0}점으로 낮지만 인식하지 못했거나 평가 기준이 없는 옵션이 있어 갈기를 권하지 않습니다."
                 ));
                 make(
                     VerdictKind::Hold,

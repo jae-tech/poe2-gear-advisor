@@ -111,11 +111,11 @@ fn empty_slot_compares_to_nothing() {
 #[test]
 fn unsupported_mods_are_reported_not_scored() {
     let item = parse_item(
-        "Item Class: Rings\nRarity: Rare\nX\nRuby Ring\n--------\nItem Level: 70\n--------\n+30 to maximum Life\nGain 4 Life per Enemy Killed\n",
+        "Item Class: Rings\nRarity: Rare\nX\nRuby Ring\n--------\nItem Level: 70\n--------\n+30 to maximum Life\nGain 4 Mana per Enemy Killed\n",
     )
     .unwrap();
     let r = compare_item(&profile(0.0), "ring1", &item, &ModCatalog::bundled());
-    assert!(r.unsupported.iter().any(|l| l.contains("Gain 4 Life")));
+    assert!(r.unsupported.iter().any(|l| l.contains("Gain 4 Mana")));
 }
 
 #[test]

@@ -10,6 +10,6 @@ Item Level: 70
 +11% to Chaos Resistance (implicit)
 --------
 +30 to maximum Life
-Gain 4 Life per Enemy Killed
+Gain 4 Mana per Enemy Killed
 12% increased Elemental Damage with Attacks
 Leeches 6.5% of Physical Damage as Mana

@@ -174,6 +174,7 @@ fn parse_section(lines: &[&str], item: &mut Item, catalog: &ModCatalog) {
 
         let header = pending.take();
         let (body, annotation) = split_annotation(line);
+        let body = body.strip_suffix(UNSCALABLE_KO).unwrap_or(body);
         let (clean, roll_range) = strip_roll_ranges(body);
 
         if let Some(m) = catalog.match_line(&clean, item.locale) {
@@ -204,8 +205,10 @@ fn parse_section(lines: &[&str], item: &mut Item, catalog: &ModCatalog) {
 
         let is_modifier_like =
             annotation.is_some() || header.is_some() || clean.chars().any(|c| c.is_ascii_digit());
-        let is_flavour =
-            item.rarity == Rarity::Unique && !clean.chars().any(|c| c.is_ascii_digit());
+        // A line under an advanced header is a modifier even without numbers.
+        let is_flavour = header.is_none()
+            && item.rarity == Rarity::Unique
+            && !clean.chars().any(|c| c.is_ascii_digit());
         if is_modifier_like && !is_flavour {
             item.mods.push(Mod {
                 canonical_stat_id: None,
@@ -322,7 +325,7 @@ fn parse_advanced_header(line: &str) -> PendingHeader {
     } else if lower.contains("suffix") || line.contains("접미") {
         h.affix = Some(AffixType::Suffix);
         h.kind = Some(ModKind::Explicit);
-    } else if lower.contains("implicit") || line.contains("내재") {
+    } else if lower.contains("implicit") || line.contains("내재") || line.contains("고정") {
         h.kind = Some(ModKind::Implicit);
     } else if lower.contains("rune") || line.contains("룬") {
         h.kind = Some(ModKind::Rune);
@@ -339,6 +342,9 @@ fn parse_advanced_header(line: &str) -> PendingHeader {
     }
     h
 }
+
+/// Note the Korean client appends to fixed unique effects in advanced copy.
+const UNSCALABLE_KO: &str = " — 변경이 불가능한 값";
 
 const ANNOTATIONS: &[(&str, ModKind)] = &[
     ("(implicit)", ModKind::Implicit),
