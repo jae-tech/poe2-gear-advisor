@@ -758,12 +758,19 @@ fn portal_window<'a>(
                 let ok = launcher::portal_allows(url.as_str());
                 if ok && url.scheme() == "kakaogamesstarter" {
                     eprintln!("portal: starter link opened");
-                    starter
+                    let ours = starter
                         .state::<PortalState>()
                         .0
                         .lock()
                         .unwrap()
                         .starter_opened();
+                    if let Some(link) = autologin::handler_link(url).filter(|_| ours) {
+                        // Handled here, so the webview must not open it too. If
+                        // Windows refuses, the webview asks as usual.
+                        let opened = autologin::open_link(&link);
+                        eprintln!("portal: starter started by the app: {opened}");
+                        return !opened;
+                    }
                 }
                 if !ok {
                     eprintln!("portal: blocked {}", url.host_str().unwrap_or(url.scheme()));
