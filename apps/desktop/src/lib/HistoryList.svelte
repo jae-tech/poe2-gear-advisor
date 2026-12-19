@@ -27,14 +27,25 @@
 
   let entries = $state<HistoryEntry[]>([]);
   let filter = $state<Group | 'all'>('all');
-  let open = $state<number | null>(null);
+  // Items are told apart by their own text: the list holds each one once.
+  const keyOf = (e: HistoryEntry) => JSON.stringify(e.assessment.item);
+  let open = $state<string | null>(null);
+  /** An item appraised while another one was being read. */
+  let fresh = $state<string | null>(null);
+  let newest: string | null = null;
   let confirming = $state(false);
 
   const shown = $derived(
     entries
-      .map((e, index) => ({ ...e, index }))
+      .map((e, index) => ({ ...e, index, key: keyOf(e) }))
       .filter((e) => filter === 'all' || groupOf[e.assessment.verdict.kind] === filter)
   );
+  const freshEntry = $derived(entries.find((e) => keyOf(e) === fresh) ?? null);
+
+  function showFresh() {
+    open = fresh;
+    fresh = null;
+  }
 
   const time = (at: number) =>
     new Date(at * 1000).toLocaleString('ko-KR', {
@@ -48,13 +59,26 @@
     await clearHistory();
     confirming = false;
     open = null;
+    fresh = null;
+  }
+
+  /** A new appraisal is never hidden, and never closes what is being read. */
+  async function arrived() {
+    entries = await getHistory();
+    const key = entries.length ? keyOf(entries[0]) : null;
+    if (key === null || key === newest) return;
+    newest = key;
+    filter = 'all';
+    if (open === null || open === key) open = key;
+    else fresh = key;
   }
 
   onMount(() => {
-    const load = () => getHistory().then((h) => (entries = h));
-    load();
-    // The item just appraised opens by itself.
-    const un = listen('history-changed', () => load().then(() => (open = 0)));
+    getHistory().then((h) => {
+      entries = h;
+      newest = h.length ? keyOf(h[0]) : null;
+    });
+    const un = listen('history-changed', arrived);
     return () => {
       un.then((f) => f());
     };
@@ -70,6 +94,13 @@
   </div>
 </div>
 
+{#if freshEntry}
+  <button class="fresh" onclick={showFresh}>
+    새로 감정: {freshEntry.assessment.item.name ?? freshEntry.assessment.item.baseType}
+    ({freshEntry.assessment.verdict.labelKo}) 보기
+  </button>
+{/if}
+
 {#if !entries.length}
   <p class="panel muted">
     게임에서 아이템에 마우스를 올리고 Ctrl+C를 누르면 여기에 쌓입니다.
@@ -79,10 +110,10 @@
 {/if}
 
 <ul>
-  {#each shown as e (e.at + ':' + e.index)}
+  {#each shown as e (e.key)}
     {@const a = e.assessment}
     <li class="entry {groupOf[a.verdict.kind]}">
-      <button class="row" aria-expanded={open === e.index} onclick={() => (open = open === e.index ? null : e.index)}>
+      <button class="row" aria-expanded={open === e.key} onclick={() => (open = open === e.key ? null : e.key)}>
         <span class="verdict">{a.verdict.labelKo}</span>
         <span class="item">
           <span class="name rarity-{a.item.rarity}">{a.item.name ?? a.item.baseType}</span>
@@ -97,7 +128,7 @@
         </span>
         <span class="muted small when">{time(e.at)}</span>
       </button>
-      {#if open === e.index}
+      {#if open === e.key}
         <div class="detail">
           <ResultCard data={a} />
           {#if e.index === 0}<TradeHelper data={a} /><AiExplain data={a} />{/if}
@@ -126,6 +157,7 @@
   .filters button { font-size: 12px; padding: 3px 10px; }
   .filters button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
   p { margin: 0; }
+  .fresh { text-align: left; border-color: var(--accent); }
   ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
   .entry { --tone: var(--line); border-left: 6px solid var(--tone); border-radius: 4px; background: color-mix(in srgb, var(--tone) 14%, var(--panel)); }
   .entry.equip { --tone: var(--good); }

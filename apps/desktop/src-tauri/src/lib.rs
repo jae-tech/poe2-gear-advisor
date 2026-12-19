@@ -42,7 +42,7 @@ struct MarketState {
     busy: AtomicBool,
 }
 
-#[derive(Serialize, Clone)]
+#[derive(Serialize, serde::Deserialize, Clone)]
 struct Assessment {
     item: Item,
     result: ItemValueResult,
@@ -141,6 +141,13 @@ fn record_history(app: &AppHandle, assessment: &Assessment) {
     let mut entries = state.0.lock().unwrap();
     history::add(&mut entries, at, value);
     save_history(app, &entries);
+}
+
+/// What the price lookup and the explanation work on after a restart.
+fn newest_assessment(entries: &[history::Entry]) -> Option<Assessment> {
+    entries
+        .first()
+        .and_then(|e| serde_json::from_value(e.assessment.clone()).ok())
 }
 
 #[tauri::command]
@@ -372,7 +379,10 @@ fn save_character(app: AppHandle, settings: CharacterSettings) -> Result<Charact
     let state = app.state::<CharacterState>();
     let mut c = state.0.lock().unwrap();
     c.settings = settings;
-    Ok(character_view(&c))
+    let view = character_view(&c);
+    drop(c);
+    let _ = app.emit("character-changed", ());
+    Ok(view)
 }
 
 const PROFILE_FILE: &str = "build_profile.json";
@@ -812,6 +822,19 @@ fn show_portal(app: AppHandle) {
     reveal(&app, label.as_deref().unwrap_or(PORTAL));
 }
 
+/// Stops a start that has not opened the starter yet.
+#[tauri::command]
+fn cancel_start(app: AppHandle) {
+    *app.state::<PortalWatch>().0.lock().unwrap() = None;
+    *app.state::<PortalState>().0.lock().unwrap() = AutoStart::default();
+    // Leaving the page also stops the script that is still looking for buttons.
+    if let Some(w) = app.get_webview_window(PORTAL) {
+        let _ = w.navigate("about:blank".parse().expect("a fixed address"));
+    }
+    put_away_portal(&app);
+    portal_status(&app, "cancelled");
+}
+
 /// The main window only hides, keeping the sign-in; popups are done with.
 fn put_away_portal(app: &AppHandle) {
     for (label, window) in app.webview_windows() {
@@ -1164,10 +1187,9 @@ fn running_process_names() -> Vec<String> {
 /// player pastes the checklist and sets the search by hand.
 #[tauri::command]
 fn open_trade_site(app: AppHandle, state: State<AppState>) -> Result<(), String> {
-    let url =
-        state.0.lock().unwrap().trade_url.clone().ok_or(
-            "거래소 주소가 설정되지 않았습니다. 런처 화면에서 공식 거래소 주소를 저장하세요.",
-        )?;
+    let url = state.0.lock().unwrap().trade_url.clone().ok_or(
+        "거래소 주소가 설정되지 않았습니다. 설정 > 일반에서 공식 거래소 주소를 저장하세요.",
+    )?;
     let url = launcher::validate_official_url(&url)?;
     app.opener()
         .open_url(url, None::<&str>)
@@ -1448,7 +1470,9 @@ pub fn run() {
             if let Some(text) =
                 history_path(app.handle()).and_then(|p| std::fs::read_to_string(p).ok())
             {
-                *app.state::<HistoryState>().0.lock().unwrap() = history::parse(&text);
+                let entries = history::parse(&text);
+                *app.state::<LlmState>().last.lock().unwrap() = newest_assessment(&entries);
+                *app.state::<HistoryState>().0.lock().unwrap() = entries;
             }
             watch_clipboard(app.handle().clone());
             load_launcher_file(app.handle());
@@ -1462,6 +1486,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             game_process_running,
             get_history,
+            cancel_start,
             clear_history,
             show_portal,
             assess_text,
@@ -1550,6 +1575,23 @@ mod tests {
     #[test]
     fn non_item_text_is_an_error() {
         assert!(assess("hello", &BuildProfile::default()).is_err());
+    }
+}
+
+#[cfg(test)]
+mod restore_tests {
+    use super::*;
+
+    #[test]
+    fn the_newest_appraisal_survives_a_restart() {
+        let text =
+            include_str!("../../../../crates/poe2-core/tests/fixtures/ko/sample_crossbow_01.txt");
+        let a = assess(text, &BuildProfile::default()).unwrap();
+        let mut entries = Vec::new();
+        history::add(&mut entries, 1, serde_json::to_value(&a).unwrap());
+        let back = newest_assessment(&history::parse(&serde_json::to_string(&entries).unwrap()));
+        assert_eq!(back.map(|b| b.item.base_type), Some(a.item.base_type));
+        assert!(newest_assessment(&[]).is_none());
     }
 }
 

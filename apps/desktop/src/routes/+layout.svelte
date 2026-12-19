@@ -4,7 +4,9 @@
   import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
   import '@fontsource/song-myung/400.css';
   import '../app.css';
+  import { listen } from '@tauri-apps/api/event';
   import { game } from '$lib/game.svelte';
+  import { onPortalStatus, resetStart } from '$lib/start.svelte';
   import { gameProcessRunning } from '$lib/api';
 
   let { children } = $props();
@@ -21,10 +23,19 @@
 
   onMount(() => {
     if (window.location.pathname.startsWith('/overlay')) return;
-    const check = () => gameProcessRunning().then((r) => (game.running = r));
+    const check = () =>
+      gameProcessRunning().then((r) => {
+        // A game that is up ends whatever the start was still saying.
+        if (r && !game.running) resetStart();
+        game.running = r;
+      });
     check();
     const timer = setInterval(check, 3000);
-    return () => clearInterval(timer);
+    const unStart = listen<string>('portal-status', (e) => onPortalStatus(e.payload));
+    return () => {
+      clearInterval(timer);
+      unStart.then((f) => f());
+    };
   });
 </script>
 
