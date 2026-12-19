@@ -720,7 +720,9 @@ async fn open_portal(app: AppHandle) -> Result<(), String> {
         return w.navigate(url).map_err(|e| e.to_string());
     }
     let window = portal_window(&app, PORTAL, url)?
-        .inner_size(1100.0, 800.0)
+        // The official pages are not responsive: use the whole screen.
+        .inner_size(1400.0, 900.0)
+        .maximized(true)
         .build()
         .map_err(|e| e.to_string())?;
     // Closing only hides it: ending the browser would drop the sign-in session.
@@ -780,6 +782,8 @@ fn portal_window<'a>(
                 let blank = "about:blank".parse().expect("a fixed address");
                 let popup = portal_window(&opener, &label, blank).and_then(|b| {
                     b.window_features(features)
+                        // The size the page asks for can cut off its buttons.
+                        .inner_size(1000.0, 800.0)
                         .build()
                         .map_err(|e| e.to_string())
                 });
