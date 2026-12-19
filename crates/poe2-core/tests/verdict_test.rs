@@ -131,3 +131,18 @@ fn stats_without_a_scoring_weight_block_salvage() {
     let v = verdict_for(&fixture("ko/real_02.txt"), None);
     assert_eq!(v.kind, VerdictKind::Hold, "{:?}", v.reasons);
 }
+
+#[test]
+fn losing_stats_the_comparison_cannot_score_lowers_equip_confidence() {
+    // The equipped ring has leech, life on kill, regen and fire damage, none of
+    // which have a reference value, so the score cannot see them being lost.
+    let p = profile_with(fixture("ko/real_05.txt"), Some("life_resist"));
+    let v = verdict_for(&fixture("en/ring_life_res_rare.txt"), Some(&p));
+    assert_eq!(v.kind, VerdictKind::Equip, "{:?}", v.reasons);
+    assert_eq!(v.confidence, poe2_core::model::Confidence::Low);
+    assert!(
+        v.reasons.iter().any(|r| r.contains("life_on_kill")),
+        "{:?}",
+        v.reasons
+    );
+}

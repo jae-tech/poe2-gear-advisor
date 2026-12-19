@@ -95,8 +95,14 @@ pub fn decide(item: &Item, value: &ItemValueResult, ctx: &VerdictContext) -> Ver
                     cmp.unsupported.len()
                 ));
             }
+            if !cmp.unscored.is_empty() {
+                reasons.push(format!(
+                    "점수에 반영하지 못한 변화가 있습니다: {}",
+                    cmp.unscored.join(", ")
+                ));
+            }
             return if cmp.target_warnings.is_empty() {
-                let conf = if cmp.unsupported.is_empty() {
+                let conf = if cmp.unsupported.is_empty() && cmp.unscored.is_empty() {
                     Confidence::Medium
                 } else {
                     Confidence::Low

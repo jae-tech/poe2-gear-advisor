@@ -64,6 +64,8 @@ pub struct ComparisonResult {
     pub reasons: Vec<String>,
     /// Modifier lines that could not be compared (not in the catalog).
     pub unsupported: Vec<String>,
+    /// Changed stats that have no reference value, so the score ignores them.
+    pub unscored: Vec<String>,
     pub engine_version: String,
 }
 
@@ -138,6 +140,7 @@ pub fn compare_item(
         score: None,
         reasons: Vec::new(),
         unsupported: unsupported_lines(candidate),
+        unscored: Vec::new(),
         engine_version: COMPARE_VERSION.to_string(),
     };
 
@@ -227,6 +230,19 @@ pub fn compare_item(
         );
     }
 
+    result.unscored = result
+        .raw_delta
+        .iter()
+        .map(|d| &d.canonical_stat_id)
+        .filter(|id| {
+            catalog
+                .get(id)
+                .and_then(|def| def.reference_max)
+                .map_or(true, |r| r <= 0.0)
+        })
+        .cloned()
+        .collect();
+
     // Score: normalise by the catalog reference value so units do not mix.
     let mut weighted = false;
     let mut score = 0.0;
@@ -239,10 +255,6 @@ pub fn compare_item(
             .and_then(|def| def.reference_max)
             .filter(|r| *r > 0.0);
         let Some(reference) = reference else {
-            result.unsupported.push(format!(
-                "{}: 기준값이 없어 점수에서 제외했습니다.",
-                d.canonical_stat_id
-            ));
             continue;
         };
         weighted = true;
