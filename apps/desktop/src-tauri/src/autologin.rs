@@ -1,8 +1,8 @@
 //! One-press game start: presses the start buttons in the sign-in window.
 //!
-//! The player signs in themselves and the window keeps that session. The app
-//! never handles the password, and runs nothing on the sign-in pages or on the
-//! security center (trusted-PC check).
+//! When Kakao already remembers the account, the two sign-in buttons are
+//! pressed too. The app never handles the password, never touches the password
+//! form, and runs nothing on the security center (trusted-PC check).
 
 use tauri::Url;
 
@@ -10,12 +10,17 @@ const HOME_HOST: &str = "pathofexile2.kakaogames.com";
 /// The popup the home page's start button opens.
 const START_HOST: &str = "pubsvc.kakaogames.com";
 const START_PATH: &str = "/gamestart/poe2.html";
+const MEMBER_HOST: &str = "member.kakaogames.com";
+/// Kakao's list of remembered accounts.
+const KAKAO_HOST: &str = "accounts.kakao.com";
 
 /// What is still allowed to run for the latest press of the start button.
 #[derive(Default)]
 pub struct AutoStart {
     home_left: u8,
     popup_left: u8,
+    member_left: u8,
+    simple_left: u8,
 }
 
 impl AutoStart {
@@ -24,6 +29,8 @@ impl AutoStart {
         Self {
             home_left: 2,
             popup_left: 3,
+            member_left: 2,
+            simple_left: 2,
         }
     }
 
@@ -50,6 +57,25 @@ impl AutoStart {
                     &[".btn-start-game", "span.btn_g", ".popup__link--confirm"],
                 ))
             }
+            MEMBER_HOST
+                if url.path().trim_end_matches('/') == "/login"
+                    && !url.query_pairs().any(|(key, _)| key == "code") =>
+            {
+                self.member_left = self.member_left.checked_sub(1)?;
+                Some(press(
+                    MEMBER_HOST,
+                    "",
+                    &["button.btn-common.btn-type--icon.btn-type__emph3"],
+                ))
+            }
+            KAKAO_HOST if url.path().starts_with("/login/simple") => {
+                self.simple_left = self.simple_left.checked_sub(1)?;
+                Some(press(
+                    KAKAO_HOST,
+                    "",
+                    &[".list_easy li:first-child a[role='button']"],
+                ))
+            }
             _ => None,
         }
     }
@@ -66,7 +92,7 @@ fn press(host: &str, dismiss: &str, buttons: &[&str]) -> String {
   const visible = (e) => e && e.getClientRects().length > 0;
   const timer = setInterval(() => {{
     if (location.hostname !== "{host}" || ++tries > 40) {{
-      document.title = "pga:start button not found";
+      document.title = "pga:no button found on {host}";
       return clearInterval(timer);
     }}
     if ({dismiss}) [...document.querySelectorAll({dismiss})].find(visible)?.click();
@@ -96,8 +122,9 @@ mod tests {
     #[test]
     fn nothing_runs_on_sign_in_security_or_other_pages() {
         for url in [
+            // The password form, and the return leg that carries a code.
             "https://accounts.kakao.com/login",
-            "https://member.kakaogames.com/login",
+            "https://member.kakaogames.com/login?code=abc",
             "https://security-center.kakaogames.com/",
             "http://pathofexile2.kakaogames.com/main",
             "https://pathofexile2.kakaogames.com.evil.com/",
@@ -120,6 +147,23 @@ mod tests {
                 .contains(".btn-start-game"));
         }
         assert_eq!(script(&mut auto, POPUP), None);
+    }
+
+    #[test]
+    fn remembered_accounts_are_signed_in_without_a_password() {
+        let member = "https://member.kakaogames.com/login?continue=x";
+        let simple = "https://accounts.kakao.com/login/simple/?continue=x";
+        let mut auto = AutoStart::armed();
+        for (url, selector) in [(member, "btn-type__emph3"), (simple, ".list_easy")] {
+            for _ in 0..2 {
+                let s = script(&mut auto, url).unwrap();
+                assert!(s.contains(selector), "{url}");
+                assert!(!s.contains("password"));
+            }
+            // A sign-in that keeps coming back is left to the player.
+            assert_eq!(script(&mut auto, url), None);
+        }
+        assert_eq!(script(&mut AutoStart::default(), simple), None);
     }
 
     #[test]
