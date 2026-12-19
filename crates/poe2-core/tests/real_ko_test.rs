@@ -30,6 +30,7 @@ fn real_ko_items_are_fully_read() {
         let (flavour, uncatalogued) = match name.as_str() {
             "real_01.txt" => (2, 3),
             "real_04.txt" => (4, 1),
+            "real_extra_staff_01.txt" => (0, 2),
             _ => (0, 0),
         };
         assert_eq!(
@@ -160,4 +161,15 @@ fn energy_shield_body_armour_is_fully_read() {
             "lightning_resistance",
         ]
     );
+}
+
+#[test]
+fn unmet_requirement_is_still_read() {
+    let path = format!(
+        "{}/tests/fixtures/ko/real_extra_staff_01.txt",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let item = parse_item(&std::fs::read_to_string(path).unwrap()).unwrap();
+    assert_eq!(item.requirements.level, Some(25));
+    assert_eq!(item.requirements.int, Some(46));
 }
