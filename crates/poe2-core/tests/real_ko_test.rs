@@ -75,3 +75,27 @@ fn unique_ring_implicit_negative_and_fixed_effects() {
     );
     assert_eq!(item.mods[4].text, "출혈을 물리 피해 대신 화염 피해로 받음");
 }
+
+#[test]
+fn rare_amulet_reads_mana_crit_damage_and_life_regen() {
+    let path = format!(
+        "{}/tests/fixtures/ko/real_02.txt",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let item = parse_item(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let read: Vec<_> = item
+        .mods
+        .iter()
+        .map(|m| (m.canonical_stat_id.as_deref(), m.values.clone()))
+        .collect();
+    assert_eq!(
+        read,
+        [
+            (Some("dexterity"), vec![10.0]),
+            (Some("maximum_mana"), vec![18.0]),
+            (Some("spirit"), vec![30.0]),
+            (Some("critical_damage_bonus"), vec![15.0]),
+            (Some("life_regeneration"), vec![4.7]),
+        ]
+    );
+}

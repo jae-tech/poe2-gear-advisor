@@ -296,6 +296,26 @@ impl ItemValueEngine {
             ));
         }
 
+        // A stat no build rule weighs would only drag the score down; the
+        // result is then too weak a basis for discarding the item.
+        let unweighted = supported
+            .iter()
+            .filter_map(|m| m.canonical_stat_id.as_ref())
+            .filter(|id| {
+                !self
+                    .rules
+                    .archetypes
+                    .iter()
+                    .any(|a| a.mod_weights.contains_key(*id))
+            })
+            .count();
+        if unweighted > 0 {
+            confidence = Confidence::Low;
+            reasons.push(format!(
+                "아직 평가 기준이 없는 옵션 {unweighted}개가 있어 점수가 낮게 나올 수 있습니다."
+            ));
+        }
+
         let score = (best.score * 10.0).round() / 10.0;
         let grade = match score {
             s if s >= 80.0 => Grade::A,

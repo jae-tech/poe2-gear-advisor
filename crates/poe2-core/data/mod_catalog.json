@@ -39,6 +39,7 @@
           "+# to maximum Mana"
         ],
         "ko": [
+          "마나 최대치 +#",
           "최대 마나 +#"
         ]
       },
@@ -623,6 +624,56 @@
       "polarity": "positive",
       "referenceMax": 150,
       "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "critical_damage_bonus",
+      "templates": {
+        "en": [
+          "#% increased Critical Damage Bonus"
+        ],
+        "ko": [
+          "치명타 피해 보너스 #% 증가"
+        ]
+      },
+      "applicableSlots": [
+        "amulet",
+        "gloves",
+        "quiver"
+      ],
+      "tags": [
+        "crit",
+        "damage"
+      ],
+      "polarity": "positive",
+      "referenceMax": null,
+      "sourceRef": "real-ko-item (en wording unverified)"
+    },
+    {
+      "canonicalStatId": "life_regeneration",
+      "templates": {
+        "en": [
+          "# Life Regeneration per second"
+        ],
+        "ko": [
+          "1초마다 생명력 # 재생"
+        ]
+      },
+      "applicableSlots": [
+        "ring",
+        "amulet",
+        "body",
+        "helmet",
+        "gloves",
+        "boots",
+        "belt"
+      ],
+      "tags": [
+        "life",
+        "defence"
+      ],
+      "polarity": "positive",
+      "referenceMax": null,
+      "sourceRef": "real-ko-item (en wording unverified)"
     }
   ]
 }

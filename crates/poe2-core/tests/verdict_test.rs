@@ -123,3 +123,11 @@ fn salvage_is_withheld_when_unknown_lines_exist() {
     let v = verdict_for(&item, None);
     assert_eq!(v.kind, VerdictKind::Hold);
 }
+
+#[test]
+fn stats_without_a_scoring_weight_block_salvage() {
+    // Crit damage and life regeneration are read but no build rule scores them,
+    // so a low score is not evidence that the amulet is worthless.
+    let v = verdict_for(&fixture("ko/real_02.txt"), None);
+    assert_eq!(v.kind, VerdictKind::Hold, "{:?}", v.reasons);
+}
