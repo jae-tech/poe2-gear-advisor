@@ -720,6 +720,52 @@
       "polarity": "positive",
       "referenceMax": null,
       "sourceRef": "real-ko-item (en wording unverified)"
+    },
+    {
+      "canonicalStatId": "physical_attack_life_leech",
+      "templates": {
+        "en": [
+          "Leeches #% of Physical Attack Damage as Life"
+        ],
+        "ko": [
+          "물리 공격 피해의 #%를 생명력으로 흡수"
+        ]
+      },
+      "applicableSlots": [
+        "ring",
+        "amulet",
+        "gloves"
+      ],
+      "tags": [
+        "life",
+        "attack",
+        "physical"
+      ],
+      "polarity": "positive",
+      "referenceMax": null,
+      "sourceRef": "real-ko-item (en wording unverified)"
+    },
+    {
+      "canonicalStatId": "life_on_kill",
+      "templates": {
+        "en": [
+          "Gain # Life per Enemy Killed"
+        ],
+        "ko": [
+          "처치한 적 하나당 생명력 # 획득"
+        ]
+      },
+      "applicableSlots": [
+        "ring",
+        "amulet",
+        "gloves"
+      ],
+      "tags": [
+        "life"
+      ],
+      "polarity": "positive",
+      "referenceMax": null,
+      "sourceRef": "real-ko-item (en wording unverified)"
     }
   ]
 }

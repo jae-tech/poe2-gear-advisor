@@ -114,3 +114,23 @@ fn rare_ring_reads_increased_fire_damage() {
     );
     assert_eq!(item.mods[1].values, [12.0]);
 }
+
+#[test]
+fn rare_ring_reads_life_leech_and_life_on_kill() {
+    let path = format!(
+        "{}/tests/fixtures/ko/real_05.txt",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let item = parse_item(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let read: Vec<_> = item.mods[4..6]
+        .iter()
+        .map(|m| (m.canonical_stat_id.as_deref(), m.values.clone()))
+        .collect();
+    assert_eq!(
+        read,
+        [
+            (Some("physical_attack_life_leech"), vec![6.87]),
+            (Some("life_on_kill"), vec![8.0]),
+        ]
+    );
+}

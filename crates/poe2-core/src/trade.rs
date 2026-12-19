@@ -230,9 +230,9 @@ mod tests {
 
     #[test]
     fn unrecognized_lines_are_listed_not_searched() {
-        let text = RING.replace("+20% to Cold Resistance", "Gain 4 Life per Enemy Killed");
+        let text = RING.replace("+20% to Cold Resistance", "Gain 4 Mana per Enemy Killed");
         let c = checklist(&text);
-        assert_eq!(c.unrecognized, ["Gain 4 Life per Enemy Killed"]);
+        assert_eq!(c.unrecognized, ["Gain 4 Mana per Enemy Killed"]);
         assert!(c
             .mods
             .iter()
