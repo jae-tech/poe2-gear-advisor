@@ -24,6 +24,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use tauri::webview::{NewWindowResponse, PageLoadEvent};
 use tauri::{
     AppHandle, Emitter, Manager, PhysicalPosition, State, WebviewUrl, WebviewWindowBuilder,
+    WindowEvent,
 };
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
@@ -713,6 +714,7 @@ async fn open_portal(app: AppHandle) -> Result<(), String> {
         .map_err(|_| "주소 형식이 올바르지 않습니다.")?;
     *app.state::<PortalState>().0.lock().unwrap() = AutoStart::armed();
     if let Some(w) = app.get_webview_window(PORTAL) {
+        let _ = w.show();
         let _ = w.unminimize();
         let _ = w.set_focus();
         return w.navigate(url).map_err(|e| e.to_string());
@@ -723,7 +725,7 @@ async fn open_portal(app: AppHandle) -> Result<(), String> {
         .app_local_data_dir()
         .map_err(|e| e.to_string())?
         .join(PORTAL);
-    WebviewWindowBuilder::new(&app, PORTAL, WebviewUrl::External(url))
+    let window = WebviewWindowBuilder::new(&app, PORTAL, WebviewUrl::External(url))
         .title("게임 시작")
         .inner_size(1100.0, 800.0)
         .data_directory(data)
@@ -787,6 +789,14 @@ async fn open_portal(app: AppHandle) -> Result<(), String> {
         })
         .build()
         .map_err(|e| e.to_string())?;
+    // Closing only hides it: ending the browser would drop the sign-in session.
+    let hidden = window.clone();
+    window.on_window_event(move |event| {
+        if let WindowEvent::CloseRequested { api, .. } = event {
+            api.prevent_close();
+            let _ = hidden.hide();
+        }
+    });
     Ok(())
 }
 
