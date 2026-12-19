@@ -749,14 +749,21 @@ fn portal_window<'a>(
         .map_err(|e| e.to_string())?
         .join(PORTAL);
     let opener = app.clone();
+    let starter = app.clone();
     Ok(
         WebviewWindowBuilder::new(app, label, WebviewUrl::External(url))
             .title("게임 시작")
             .data_directory(data)
-            .on_navigation(|url| {
+            .on_navigation(move |url| {
                 let ok = launcher::portal_allows(url.as_str());
                 if ok && url.scheme() == "kakaogamesstarter" {
                     eprintln!("portal: starter link opened");
+                    starter
+                        .state::<PortalState>()
+                        .0
+                        .lock()
+                        .unwrap()
+                        .starter_opened();
                 }
                 if !ok {
                     eprintln!("portal: blocked {}", url.host_str().unwrap_or(url.scheme()));

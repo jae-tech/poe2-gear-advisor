@@ -28,6 +28,8 @@ pub struct AutoStart {
     simple_left: u8,
     security_left: u8,
     done_left: u8,
+    /// The page that loaded last is the security center.
+    on_security: bool,
 }
 
 impl AutoStart {
@@ -40,6 +42,7 @@ impl AutoStart {
             simple_left: 2,
             security_left: 0,
             done_left: 1,
+            on_security: false,
         }
     }
 
@@ -49,11 +52,20 @@ impl AutoStart {
         self
     }
 
+    /// The starter link was opened. Outside the PC check that starts the game,
+    /// so nothing is left to press; pressing again would start it twice.
+    pub fn starter_opened(&mut self) {
+        if !self.on_security {
+            *self = Self::default();
+        }
+    }
+
     /// The script to run on a page that just loaded, if any.
     pub fn script_for(&mut self, url: &Url) -> Option<String> {
         if url.scheme() != "https" {
             return None;
         }
+        self.on_security = url.host_str() == Some(SECURITY_HOST);
         match url.host_str()? {
             HOME_HOST => {
                 self.home_left = self.home_left.checked_sub(1)?;
@@ -234,6 +246,19 @@ mod tests {
         let s = script(&mut auto, url).unwrap();
         assert!(s.contains("게임시작"), "{s}");
         assert_eq!(script(&mut auto, url), None);
+    }
+
+    #[test]
+    fn nothing_more_is_pressed_once_the_game_was_started() {
+        let security = "https://security-center.kakaogames.com/auth";
+        let mut auto = AutoStart::armed();
+        // The PC check opens the starter too, before the game is started.
+        script(&mut auto, security);
+        auto.starter_opened();
+        assert!(script(&mut auto, POPUP).is_some());
+        auto.starter_opened();
+        assert_eq!(script(&mut auto, HOME), None);
+        assert_eq!(script(&mut auto, POPUP), None);
     }
 
     #[test]
