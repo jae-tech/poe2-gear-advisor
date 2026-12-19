@@ -708,11 +708,11 @@ struct PortalState(Mutex<AutoStart>);
 ///
 /// Async: creating a window from a sync command deadlocks on Windows.
 #[tauri::command]
-async fn open_portal(app: AppHandle) -> Result<(), String> {
+async fn open_portal(app: AppHandle, confirm_pc: bool) -> Result<(), String> {
     let url: tauri::Url = launcher::DEFAULT_PORTAL_URL
         .parse()
         .map_err(|_| "주소 형식이 올바르지 않습니다.")?;
-    *app.state::<PortalState>().0.lock().unwrap() = AutoStart::armed();
+    *app.state::<PortalState>().0.lock().unwrap() = AutoStart::armed().confirming_pc(confirm_pc);
     if let Some(w) = app.get_webview_window(PORTAL) {
         let _ = w.show();
         let _ = w.unminimize();

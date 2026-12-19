@@ -2,7 +2,9 @@
 //!
 //! When Kakao already remembers the account, the two sign-in buttons are
 //! pressed too. The app never handles the password, never touches the password
-//! form, and runs nothing on the security center (trusted-PC check).
+//! form. On the security center it does nothing unless the player switched on
+//! confirming the PC-information notice; registering a PC and identity checks
+//! always stay with the player.
 
 use tauri::Url;
 
@@ -13,6 +15,7 @@ const START_PATH: &str = "/gamestart/poe2.html";
 const MEMBER_HOST: &str = "member.kakaogames.com";
 /// Kakao's list of remembered accounts.
 const KAKAO_HOST: &str = "accounts.kakao.com";
+const SECURITY_HOST: &str = "security-center.kakaogames.com";
 
 /// What is still allowed to run for the latest press of the start button.
 #[derive(Default)]
@@ -21,6 +24,7 @@ pub struct AutoStart {
     popup_left: u8,
     member_left: u8,
     simple_left: u8,
+    security_left: u8,
 }
 
 impl AutoStart {
@@ -31,7 +35,14 @@ impl AutoStart {
             popup_left: 3,
             member_left: 2,
             simple_left: 2,
+            security_left: 0,
         }
+    }
+
+    /// Also confirm the trusted-PC service's notice that it collects PC data.
+    pub fn confirming_pc(mut self, on: bool) -> Self {
+        self.security_left = u8::from(on);
+        self
     }
 
     /// The script to run on a page that just loaded, if any.
@@ -74,6 +85,14 @@ impl AutoStart {
                     KAKAO_HOST,
                     "",
                     &[".list_easy li:first-child a[role='button']"],
+                ))
+            }
+            SECURITY_HOST => {
+                self.security_left = self.security_left.checked_sub(1)?;
+                Some(press(
+                    SECURITY_HOST,
+                    "",
+                    &["[ganame=\"PC정보수집안내_확인_버튼\"]"],
                 ))
             }
             _ => None,
@@ -164,6 +183,18 @@ mod tests {
             assert_eq!(script(&mut auto, url), None);
         }
         assert_eq!(script(&mut AutoStart::default(), simple), None);
+    }
+
+    #[test]
+    fn the_trusted_pc_notice_is_confirmed_only_when_switched_on() {
+        let url = "https://security-center.kakaogames.com/auth";
+        assert_eq!(script(&mut AutoStart::armed(), url), None);
+        let mut auto = AutoStart::armed().confirming_pc(true);
+        let s = script(&mut auto, url).unwrap();
+        // Only that notice's button, never a generic confirm.
+        assert!(s.contains("PC정보수집안내_확인_버튼"));
+        assert!(!s.contains("btn-confirm"));
+        assert_eq!(script(&mut auto, url), None);
     }
 
     #[test]

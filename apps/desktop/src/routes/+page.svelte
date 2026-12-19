@@ -50,10 +50,17 @@
     }
   }
 
+  let confirmPc = $state(false);
+
+  function setConfirmPc(on: boolean) {
+    confirmPc = on;
+    localStorage.setItem('portal-confirm-pc', on ? '1' : '0');
+  }
+
   async function startGame() {
     launcherMsg = null;
     try {
-      await openPortal();
+      await openPortal(confirmPc);
     } catch (e) {
       launcherMsg = String(e);
     }
@@ -74,6 +81,7 @@
 
 
   onMount(() => {
+    confirmPc = localStorage.getItem('portal-confirm-pc') === '1';
     getStatus().then((s) => {
       status = s;
       syncLauncherForm(s);
@@ -156,10 +164,14 @@
   <section class="panel">
     <h2>게임 시작</h2>
     <button onclick={startGame}>게임 시작</button>
+    <label>
+      <input type="checkbox" checked={confirmPc} onchange={(e) => setConfirmPc(e.currentTarget.checked)} />
+      지정 PC 확인도 자동 (PC 정보 수집에 매번 동의합니다)
+    </label>
     <p class="muted">
       버튼을 누르면 공식 페이지를 열고, 카카오가 기억하는 첫 번째 계정으로 로그인한 뒤 게임 시작을
       누릅니다. 처음 한 번은 직접 로그인하며 "간편로그인 정보 저장"을 켜세요. 앱은 비밀번호를 다루지
-      않습니다. 지정 PC 확인은 직접 누릅니다. 자동 누르기는 약관상 문제가 될 수 있습니다.
+      않습니다. 아래를 켜지 않으면 지정 PC 확인은 직접 누릅니다. 자동 누르기는 약관상 문제가 될 수 있습니다.
     </p>
   </section>
 
