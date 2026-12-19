@@ -19,7 +19,10 @@ use state::{AppState, AppStatus, GameMode, HotkeyAction, DEFAULT_HOTKEY};
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
-use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, State};
+use tauri::webview::NewWindowResponse;
+use tauri::{
+    AppHandle, Emitter, Manager, PhysicalPosition, State, WebviewUrl, WebviewWindowBuilder,
+};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 use tauri_plugin_opener::OpenerExt;
@@ -691,6 +694,94 @@ fn llm_cancel(app: AppHandle) {
     cancel_llm(&app);
 }
 
+const PORTAL: &str = "portal";
+
+/// The official page in an app window. The player signs in and presses the
+/// game-start button there. The app injects nothing and reads nothing from the
+/// page, and the window gets no app permissions (it is not in any capability).
+///
+/// Async: creating a window from a sync command deadlocks on Windows.
+#[tauri::command]
+async fn open_portal(app: AppHandle, remember_password: bool) -> Result<(), String> {
+    if let Some(w) = app.get_webview_window(PORTAL) {
+        set_password_autosave(&w, remember_password);
+        let _ = w.unminimize();
+        return w.set_focus().map_err(|e| e.to_string());
+    }
+    let saved = app
+        .state::<AppState>()
+        .0
+        .lock()
+        .unwrap()
+        .launcher_url
+        .clone();
+    let url =
+        launcher::validate_official_url(saved.as_deref().unwrap_or(launcher::DEFAULT_PORTAL_URL))?;
+    let url: tauri::Url = url.parse().map_err(|_| "주소 형식이 올바르지 않습니다.")?;
+    // Its own folder, so sign-in data stays apart from the app's pages.
+    let data = app
+        .path()
+        .app_local_data_dir()
+        .map_err(|e| e.to_string())?
+        .join(PORTAL);
+    let window = WebviewWindowBuilder::new(&app, PORTAL, WebviewUrl::External(url))
+        .title("게임 시작")
+        .inner_size(1100.0, 800.0)
+        .data_directory(data)
+        .on_navigation(|url| {
+            let ok = launcher::portal_allows(url.as_str());
+            if !ok {
+                eprintln!("portal: blocked {}", url.host_str().unwrap_or(url.scheme()));
+            }
+            ok
+        })
+        .on_new_window(|url, _| {
+            if launcher::portal_allows(url.as_str()) {
+                NewWindowResponse::Allow
+            } else {
+                eprintln!(
+                    "portal: blocked popup {}",
+                    url.host_str().unwrap_or(url.scheme())
+                );
+                NewWindowResponse::Deny
+            }
+        })
+        // The window has no address bar, so the title shows where it is.
+        .on_page_load(|window, payload| {
+            if let Some(host) = payload.url().host_str() {
+                let _ = window.set_title(&format!("게임 시작 — {host}"));
+            }
+        })
+        .build()
+        .map_err(|e| e.to_string())?;
+    set_password_autosave(&window, remember_password);
+    Ok(())
+}
+
+/// Turns WebView2's own "save password?" prompt on or off. The browser engine
+/// stores the password; this app never sees it.
+fn set_password_autosave(window: &tauri::WebviewWindow, enabled: bool) {
+    #[cfg(windows)]
+    let _ = window.with_webview(move |webview| {
+        use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Settings4;
+        use windows_core::Interface;
+        // SAFETY: COM calls on the webview's own thread, which runs this closure.
+        let result = unsafe {
+            webview
+                .controller()
+                .CoreWebView2()
+                .and_then(|w| w.Settings())
+                .and_then(|s| s.cast::<ICoreWebView2Settings4>())
+                .and_then(|s| s.SetIsPasswordAutosaveEnabled(enabled))
+        };
+        if let Err(e) = result {
+            eprintln!("portal: password setting failed: {e}");
+        }
+    });
+    #[cfg(not(windows))]
+    let _ = (window, enabled);
+}
+
 const SETTINGS_FILE: &str = "launcher_settings.json";
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -1138,6 +1229,7 @@ pub fn run() {
             llm_cancel,
             save_launcher_settings,
             open_official_page,
+            open_portal,
             open_trade_site,
             copy_trade_checklist,
             find_game_processes,

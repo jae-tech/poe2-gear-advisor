@@ -2738,6 +2738,8 @@ dependencies = [
  "tauri-plugin-clipboard-manager",
  "tauri-plugin-global-shortcut",
  "tauri-plugin-opener",
+ "webview2-com",
+ "windows-core",
 ]
 
 [[package]]

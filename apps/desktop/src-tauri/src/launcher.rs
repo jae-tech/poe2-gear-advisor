@@ -1,8 +1,9 @@
 //! Launcher helpers: the official-page allowlist and game process matching.
 //!
-//! The app never logs in, never touches the starter and never reads game
-//! data. It opens one official web page in the default browser and, if
-//! enabled, checks the OS process list for the game's executable name.
+//! The app never logs in for the player and never reads game data. It opens the
+//! official web page, in the default browser or in an app window where the
+//! player signs in themselves, and, if enabled, checks the OS process list for
+//! the game's executable name.
 
 /// Only these registrable domains (and their subdomains) can be opened.
 pub const ALLOWED_DOMAINS: &[&str] =
@@ -44,6 +45,17 @@ pub fn validate_official_url(url: &str) -> Result<String, String> {
             ALLOWED_DOMAINS.join(", ")
         ))
     }
+}
+
+/// The official page used when the player has not saved another one.
+pub const DEFAULT_PORTAL_URL: &str = "https://poe2.kakaogames.com";
+
+/// Where the in-app sign-in window may go: official pages, and the link that
+/// hands over to the Kakao game starter.
+pub fn portal_allows(url: &str) -> bool {
+    url == "about:blank"
+        || url.starts_with("kakaogamesstarter:")
+        || validate_official_url(url).is_ok()
 }
 
 pub fn parse_process_names(input: &str) -> Vec<String> {
@@ -101,6 +113,28 @@ mod tests {
             "",
         ] {
             assert!(validate_official_url(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn portal_window_stays_on_official_pages_and_the_starter() {
+        for ok in [
+            "https://poe2.kakaogames.com/main",
+            "https://accounts.kakao.com/login?continue=x",
+            "https://logins.daum.net/accounts",
+            "kakaogamesstarter://launch?token=abc",
+            "about:blank",
+        ] {
+            assert!(portal_allows(ok), "{ok}");
+        }
+        for bad in [
+            "https://kakaogames.com.evil.com/",
+            "http://kakao.com/",
+            "file:///C:/Windows",
+            "javascript:alert(1)",
+            "steam://run/1",
+        ] {
+            assert!(!portal_allows(bad), "{bad}");
         }
     }
 

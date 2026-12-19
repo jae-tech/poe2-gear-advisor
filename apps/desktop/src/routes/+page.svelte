@@ -10,6 +10,7 @@
     copySample,
     findGameProcesses,
     openOfficialPage,
+    openPortal,
     saveLauncherSettings,
     getStatus,
     listSamples,
@@ -49,6 +50,22 @@
     }
   }
 
+  let rememberPassword = $state(false);
+
+  function setRemember(on: boolean) {
+    rememberPassword = on;
+    localStorage.setItem('portal-remember-password', on ? '1' : '0');
+  }
+
+  async function startGame() {
+    launcherMsg = null;
+    try {
+      await openPortal(rememberPassword);
+    } catch (e) {
+      launcherMsg = String(e);
+    }
+  }
+
   async function openPage() {
     launcherMsg = null;
     try {
@@ -64,6 +81,7 @@
 
 
   onMount(() => {
+    rememberPassword = localStorage.getItem('portal-remember-password') === '1';
     getStatus().then((s) => {
       status = s;
       syncLauncherForm(s);
@@ -143,6 +161,24 @@
     {/if}
   </section>
 
+  <section class="panel">
+    <h2>게임 시작</h2>
+    <button onclick={startGame}>게임 시작 창 열기</button>
+    <label class="remember">
+      <input
+        type="checkbox"
+        checked={rememberPassword}
+        onchange={(e) => setRemember(e.currentTarget.checked)}
+      />
+      비밀번호 저장 제안 받기
+    </label>
+    <p class="muted">
+      공식 페이지가 앱 창으로 열립니다. 직접 로그인하고 게임 시작을 누르세요. 앱은 비밀번호·쿠키·페이지
+      내용을 읽지 않습니다. 비밀번호 저장을 켜면 창 안의 브라우저(WebView2)가 저장할지 묻고 이 PC에
+      보관합니다. 공용 PC에서는 켜지 마세요.
+    </p>
+  </section>
+
   <CharacterPanel />
 
   <section class="panel">
@@ -204,6 +240,7 @@
 </main>
 
 <style>
+  .remember { margin-left: 12px; }
   main { max-width: 760px; margin: 0 auto; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
   .buttons { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
   textarea { width: 100%; background: #101216; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 8px; font-family: Consolas, monospace; }
