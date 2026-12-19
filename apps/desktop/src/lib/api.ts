@@ -4,6 +4,8 @@ import type {
   AppStatus,
   ArchetypeInfo,
   BuildProfile,
+  CharacterSettings,
+  CharacterView,
   LlmConfig,
   MarketConfig,
   MarketSummary,
@@ -54,3 +56,6 @@ export const getMarketConfig = () => invoke<MarketConfig>('get_market_config');
 export const saveMarketConfig = (config: MarketConfig) =>
   invoke<MarketConfig>('save_market_config', { config });
 export const marketLookup = () => invoke<MarketSummary>('market_lookup');
+export const getCharacter = () => invoke<CharacterView>('get_character');
+export const saveCharacter = (settings: CharacterSettings) =>
+  invoke<CharacterView>('save_character', { settings });

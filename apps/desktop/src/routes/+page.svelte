@@ -4,6 +4,7 @@
   import ResultCard from '$lib/ResultCard.svelte';
   import AiExplain from '$lib/AiExplain.svelte';
   import TradeHelper from '$lib/TradeHelper.svelte';
+  import CharacterPanel from '$lib/CharacterPanel.svelte';
   import {
     assessText,
     copySample,
@@ -141,6 +142,8 @@
       <p class="muted">상태 불러오는 중…</p>
     {/if}
   </section>
+
+  <CharacterPanel />
 
   <section class="panel">
     <h2>게임 감지·공식 시작 설정</h2>

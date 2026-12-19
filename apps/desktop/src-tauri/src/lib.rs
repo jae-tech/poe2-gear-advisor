@@ -1,10 +1,13 @@
 //! Tauri shell. All parsing and scoring lives in `poe2-core`; this crate owns
 //! windows, the hotkey and the one clipboard read per hotkey press.
 
+mod character;
 mod launcher;
 mod state;
 
+use character::{Candidate, CharacterSettings, LogReader};
 use poe2_core::compare::BuildProfile;
+use poe2_core::wear::{check_wear, WearCheck};
 use poe2_core::{
     compare_all_slots, decide, parse_item, ComparisonResult, Item, ItemValueEngine,
     ItemValueResult, Verdict, VerdictContext,
@@ -35,6 +38,8 @@ struct Assessment {
     result: ItemValueResult,
     comparisons: Vec<ComparisonResult>,
     verdict: Verdict,
+    /// Only when the player has chosen their character.
+    wear: Option<WearCheck>,
 }
 
 /// Optional local-LLM explanation state. The config is saved to disk; the
@@ -169,6 +174,7 @@ fn assess(text: &str, profile: &BuildProfile) -> Result<Assessment, String> {
         result,
         comparisons,
         verdict,
+        wear: None,
     })
 }
 
@@ -183,9 +189,120 @@ fn assess_text(
     profile: State<ProfileState>,
 ) -> Result<Assessment, String> {
     let p = profile.0.lock().unwrap().clone();
-    let a = assess(&text, &p)?;
+    let a = with_wear(&app, assess(&text, &p)?);
     remember_assessment(&app, &a);
     Ok(a)
+}
+
+const CHARACTER_FILE: &str = "character.json";
+/// How often the game log is checked for new level-ups.
+const LOG_POLL: std::time::Duration = std::time::Duration::from_secs(5);
+
+#[derive(Default)]
+struct CharacterState(Mutex<Character>);
+
+#[derive(Default)]
+struct Character {
+    settings: CharacterSettings,
+    candidates: Vec<Candidate>,
+    log_found: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CharacterView {
+    settings: CharacterSettings,
+    candidates: Vec<Candidate>,
+    log_found: bool,
+}
+
+fn character_view(c: &Character) -> CharacterView {
+    CharacterView {
+        settings: c.settings.clone(),
+        candidates: c.candidates.clone(),
+        log_found: c.log_found,
+    }
+}
+
+fn character_path(app: &AppHandle) -> Option<std::path::PathBuf> {
+    app.path()
+        .app_config_dir()
+        .ok()
+        .map(|d| d.join(CHARACTER_FILE))
+}
+
+fn load_character_file(app: &AppHandle) {
+    let settings = character_path(app)
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default();
+    app.state::<CharacterState>().0.lock().unwrap().settings = settings;
+}
+
+/// Follows the game log. Only names, classes and levels are kept.
+fn watch_game_log(app: AppHandle) {
+    std::thread::spawn(move || {
+        let mut reader: Option<(std::path::PathBuf, LogReader)> = None;
+        loop {
+            let settings = app
+                .state::<CharacterState>()
+                .0
+                .lock()
+                .unwrap()
+                .settings
+                .clone();
+            let path = character::log_path(&settings);
+            if reader.as_ref().map(|(p, _)| p) != path.as_ref() {
+                reader = path.map(|p| (p.clone(), LogReader::new(p)));
+            }
+            // The file is read without holding the lock: the first read is large.
+            let (found, candidates) = match &mut reader {
+                Some((_, r)) => (r.poll().is_ok(), r.candidates()),
+                None => (false, Vec::new()),
+            };
+            let changed = {
+                let state = app.state::<CharacterState>();
+                let mut c = state.0.lock().unwrap();
+                let changed = c.log_found != found || c.candidates != candidates;
+                c.log_found = found;
+                c.candidates = candidates;
+                changed
+            };
+            if changed {
+                let _ = app.emit("character-changed", ());
+            }
+            std::thread::sleep(LOG_POLL);
+        }
+    });
+}
+
+fn with_wear(app: &AppHandle, mut assessment: Assessment) -> Assessment {
+    let me = {
+        let state = app.state::<CharacterState>();
+        let c = state.0.lock().unwrap();
+        character::stats_for(&c.settings, &c.candidates)
+    };
+    assessment.wear = me.map(|me| check_wear(&assessment.item.requirements, &me));
+    assessment
+}
+
+#[tauri::command]
+fn get_character(state: State<'_, CharacterState>) -> CharacterView {
+    character_view(&state.0.lock().unwrap())
+}
+
+#[tauri::command]
+fn save_character(app: AppHandle, settings: CharacterSettings) -> Result<CharacterView, String> {
+    let path = character_path(&app).ok_or("설정 폴더를 찾을 수 없습니다")?;
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    let json = serde_json::to_string_pretty(&settings).map_err(|e| e.to_string())?;
+    std::fs::write(path, json).map_err(|e| e.to_string())?;
+    let state = app.state::<CharacterState>();
+    let mut c = state.0.lock().unwrap();
+    c.settings = settings;
+    Ok(character_view(&c))
 }
 
 const PROFILE_FILE: &str = "build_profile.json";
@@ -935,6 +1052,7 @@ fn show_clipboard_item(app: &AppHandle) {
     let Ok(assessment) = assess(&text, &profile) else {
         return;
     };
+    let assessment = with_wear(app, assessment);
     if let Some(w) = app.get_webview_window("overlay") {
         remember_assessment(app, &assessment);
         let _ = app.emit_to("overlay", "overlay:result", &assessment);
@@ -975,6 +1093,7 @@ pub fn run() {
             busy: AtomicBool::new(false),
         })
         .manage(ProfileState(Mutex::new(BuildProfile::default())))
+        .manage(CharacterState::default())
         .setup(|app| {
             let handle = app.handle().clone();
             let registered = app
@@ -994,10 +1113,14 @@ pub fn run() {
             *app.state::<LlmState>().config.lock().unwrap() = load_llm_config(app.handle());
             *app.state::<MarketState>().config.lock().unwrap() = load_market_config(app.handle());
             monitor_game(app.handle().clone());
+            load_character_file(app.handle());
+            watch_game_log(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             assess_text,
+            get_character,
+            save_character,
             get_status,
             set_mock_game,
             set_manual_ready,

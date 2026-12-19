@@ -97,7 +97,27 @@ export interface ComparisonResult {
   unscored: string[];
 }
 
+export interface WearCheck {
+  status: 'ok' | 'blocked' | 'unsure';
+  reasons: string[];
+}
+
+export interface CharacterSettings {
+  name: string | null;
+  str: number | null;
+  dex: number | null;
+  int: number | null;
+  gameFolder: string | null;
+}
+
+export interface CharacterView {
+  settings: CharacterSettings;
+  candidates: { name: string; class: string; level: number; ups: number }[];
+  logFound: boolean;
+}
+
 export interface Assessment {
+  wear: WearCheck | null;
   item: Item;
   result: ItemValueResult;
   comparisons: ComparisonResult[];

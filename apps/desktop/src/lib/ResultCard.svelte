@@ -11,6 +11,8 @@
   } as const;
   const confLabel = { low: '낮음', medium: '중간', high: '높음' } as const;
 
+  const wearLabel = { ok: '착용 가능', blocked: '지금은 착용 불가', unsure: '착용 확인 필요' } as const;
+
   const v = $derived(data.verdict);
   const methodLabel = {
     salvageBench: '회수 작업대(퀄리티·룬 홈 있음)',
@@ -33,6 +35,13 @@
       <span class="s">{r.score !== null ? r.score.toFixed(1) : '점수 없음'}</span>
     </div>
   </header>
+
+  {#if data.wear}
+    <div class="wear wear-{data.wear.status}">
+      <strong>{wearLabel[data.wear.status]}</strong>
+      {#if data.wear.reasons.length}<span class="small">{data.wear.reasons.join(' · ')}</span>{/if}
+    </div>
+  {/if}
 
   <div class="verdict verdict-{v.kind}">
     <div class="vhead">
@@ -140,4 +149,8 @@
   .verdict-salvage { border-color: var(--bad); }
   .cmp { margin: 6px 0; }
   .neg { color: var(--bad); }
+  .wear { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; border-left: 4px solid var(--line); background: #232830; padding: 6px 10px; border-radius: 4px; }
+  .wear-ok { border-color: var(--good); }
+  .wear-blocked { border-color: var(--bad); }
+  .wear-unsure { border-color: var(--warn); }
 </style>
