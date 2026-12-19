@@ -697,6 +697,29 @@
       "polarity": "positive",
       "referenceMax": null,
       "sourceRef": "real-ko-item (en wording unverified)"
+    },
+    {
+      "canonicalStatId": "increased_cold_damage",
+      "templates": {
+        "en": [
+          "#% increased Cold Damage"
+        ],
+        "ko": [
+          "냉기 피해 #% 증가"
+        ]
+      },
+      "applicableSlots": [
+        "ring",
+        "amulet"
+      ],
+      "tags": [
+        "damage",
+        "elemental",
+        "cold"
+      ],
+      "polarity": "positive",
+      "referenceMax": null,
+      "sourceRef": "real-ko-item (en wording unverified)"
     }
   ]
 }
