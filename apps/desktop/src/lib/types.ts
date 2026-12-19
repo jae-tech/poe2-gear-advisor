@@ -219,3 +219,8 @@ export interface MarketSummary {
   caution: string | null;
   fromCache: boolean;
 }
+
+export interface HistoryEntry {
+  at: number;
+  assessment: Assessment;
+}

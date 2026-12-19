@@ -43,13 +43,15 @@
 <section class="panel">
   <h2>내 캐릭터</h2>
   {#if me}
-    <p><strong>{me.name}</strong> · {me.class} · {me.level}레벨{view?.settings.name ? '' : ' (자동)'}</p>
+    <p class="muted">{view?.settings.name ? '직접 고른 캐릭터' : '자동으로 고른 캐릭터'}</p>
   {:else}
     <p class="muted">레벨업이나 사망 기록이 생기면 캐릭터를 자동으로 잡습니다.</p>
   {/if}
   {#if view && !view.logFound}
     <p class="muted">게임 기록 파일을 찾지 못했습니다. 아래에 게임 설치 폴더를 입력해 주세요.</p>
   {/if}
+  <details>
+    <summary>바꾸기·능력치</summary>
   <label>
     캐릭터
     <select bind:value={form.name}>
@@ -77,10 +79,12 @@
     자동은 파티원을 뺀 캐릭터 중 가장 최근에 레벨업하거나 사망한 캐릭터입니다. 캐릭터를 바꾼
     직후에 다르게 보이면 직접 고르세요. 거래 사이트에서 복사한 글에는 부족 표시가 없을 수 있습니다.
   </p>
+  </details>
 </section>
 
 <style>
   label { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
   .stats { display: flex; gap: 8px; }
-  .stats input { width: 80px; }
+  .stats input { width: 62px; }
+  summary { cursor: pointer; margin-bottom: 8px; }
 </style>

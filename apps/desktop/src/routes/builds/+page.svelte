@@ -85,8 +85,7 @@
   }
 </script>
 
-<main>
-  <p><a href="/">← 런처</a></p>
+<main class="page">
   <h1>빌드·장비</h1>
   <p class="muted small">
     여기서 등록한 장비와 가중치로 오버레이가 "교체"를 판단합니다. 저장 위치는 이 PC의 앱 설정
@@ -148,7 +147,6 @@
 </main>
 
 <style>
-  main { max-width: 760px; margin: 0 auto; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; margin: 8px 0; }
   label { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
   input, select, textarea { background: #101216; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; font: inherit; }

@@ -3,6 +3,7 @@
 
 mod autologin;
 mod character;
+mod history;
 mod launcher;
 mod portal_watch;
 mod state;
@@ -95,6 +96,63 @@ fn cancel_llm(app: &AppHandle) {
 fn remember_assessment(app: &AppHandle, assessment: &Assessment) {
     cancel_llm(app);
     *app.state::<LlmState>().last.lock().unwrap() = Some(assessment.clone());
+    record_history(app, assessment);
+}
+
+const HISTORY_FILE: &str = "history.json";
+
+#[derive(Default)]
+struct HistoryState(Mutex<Vec<history::Entry>>);
+
+fn history_path(app: &AppHandle) -> Option<std::path::PathBuf> {
+    app.path()
+        .app_config_dir()
+        .ok()
+        .map(|d| d.join(HISTORY_FILE))
+}
+
+/// A history that cannot be written still works until the app closes.
+fn save_history(app: &AppHandle, entries: &[history::Entry]) {
+    let Some(path) = history_path(app) else {
+        return;
+    };
+    let written = serde_json::to_string(entries)
+        .map_err(|e| e.to_string())
+        .and_then(|text| {
+            if let Some(dir) = path.parent() {
+                std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+            }
+            std::fs::write(&path, text).map_err(|e| e.to_string())
+        });
+    if let Err(e) = written {
+        eprintln!("history: not saved: {e}");
+    }
+    let _ = app.emit("history-changed", ());
+}
+
+fn record_history(app: &AppHandle, assessment: &Assessment) {
+    let Ok(value) = serde_json::to_value(assessment) else {
+        return;
+    };
+    let at = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    let state = app.state::<HistoryState>();
+    let mut entries = state.0.lock().unwrap();
+    history::add(&mut entries, at, value);
+    save_history(app, &entries);
+}
+
+#[tauri::command]
+fn get_history(state: State<HistoryState>) -> Vec<history::Entry> {
+    state.0.lock().unwrap().clone()
+}
+
+#[tauri::command]
+fn clear_history(app: AppHandle, state: State<HistoryState>) {
+    let mut entries = state.0.lock().unwrap();
+    entries.clear();
+    save_history(&app, &entries);
 }
 
 /// The player's build profile and registered equipment (saved to disk).
@@ -930,6 +988,9 @@ fn portal_window<'a>(
                     return;
                 }
                 let app = window.app_handle();
+                if url.host_str() == Some("security-center.kakaogames.com") {
+                    portal_status(app, "pc-check");
+                }
                 let needed = match app.state::<PortalWatch>().0.lock().unwrap().as_mut() {
                     Some(w) => {
                         w.activity(window.label(), Instant::now());
@@ -1369,6 +1430,7 @@ pub fn run() {
         .manage(CharacterState::default())
         .manage(PortalState::default())
         .manage(PortalWatch::default())
+        .manage(HistoryState::default())
         .setup(|app| {
             let handle = app.handle().clone();
             let registered = app
@@ -1383,6 +1445,11 @@ pub fn run() {
             app.state::<AppState>().0.lock().unwrap().hotkey_registered = registered;
             restore_overlay_position(app.handle());
             *app.state::<ProfileState>().0.lock().unwrap() = load_profile_file(app.handle());
+            if let Some(text) =
+                history_path(app.handle()).and_then(|p| std::fs::read_to_string(p).ok())
+            {
+                *app.state::<HistoryState>().0.lock().unwrap() = history::parse(&text);
+            }
             watch_clipboard(app.handle().clone());
             load_launcher_file(app.handle());
             *app.state::<LlmState>().config.lock().unwrap() = load_llm_config(app.handle());
@@ -1394,6 +1461,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             game_process_running,
+            get_history,
+            clear_history,
             show_portal,
             assess_text,
             get_character,

@@ -6,6 +6,7 @@ import type {
   BuildProfile,
   CharacterSettings,
   CharacterView,
+  HistoryEntry,
   LlmConfig,
   MarketConfig,
   MarketSummary,
@@ -62,3 +63,5 @@ export const saveCharacter = (settings: CharacterSettings) =>
   invoke<CharacterView>('save_character', { settings });
 export const gameProcessRunning = () => invoke<boolean>('game_process_running');
 export const showPortal = () => invoke<void>('show_portal');
+export const getHistory = () => invoke<HistoryEntry[]>('get_history');
+export const clearHistory = () => invoke<void>('clear_history');

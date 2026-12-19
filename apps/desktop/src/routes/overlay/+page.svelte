@@ -68,12 +68,12 @@
 <style>
   .frame {
     /* Panels inside the cards follow the same opacity as the frame. */
-    --panel: color-mix(in srgb, #1d2026 var(--alpha), transparent);
+    --panel: color-mix(in srgb, #2e373c var(--alpha), transparent);
     padding: 0 14px 14px; min-height: 100vh; border: 1px solid var(--accent);
-    background: color-mix(in srgb, #14161a var(--alpha), transparent);
+    background: color-mix(in srgb, #232a2e var(--alpha), transparent);
     text-shadow: 0 0 3px #000, 0 0 2px #000;
   }
-  .bar { display: flex; justify-content: space-between; align-items: center; height: 30px; margin: 0 -14px 8px; padding: 0 8px 0 12px; background: color-mix(in srgb, #1a1d22 var(--alpha), transparent); border-bottom: 1px solid var(--line); cursor: move; user-select: none; }
+  .bar { display: flex; justify-content: space-between; align-items: center; height: 30px; margin: 0 -14px 8px; padding: 0 8px 0 12px; background: color-mix(in srgb, #1c2226 var(--alpha), transparent); border-bottom: 1px solid var(--line); cursor: move; user-select: none; }
   .title { color: var(--muted); font-size: 12px; }
   .opacity { width: 90px; margin-left: auto; margin-right: 8px; accent-color: var(--accent); cursor: pointer; }
   .close { padding: 0 8px; border: none; background: transparent; color: var(--muted); cursor: pointer; }

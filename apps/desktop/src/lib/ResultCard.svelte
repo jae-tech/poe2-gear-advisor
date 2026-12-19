@@ -129,27 +129,27 @@
   .grade-c .g { color: var(--warn); }
   .grade-d .g { color: var(--bad); }
   .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-  .tag { background: #2a2f39; border: 1px solid var(--line); padding: 2px 8px; border-radius: 10px; }
+  .tag { background: var(--raise); border: 1px solid var(--line); padding: 2px 8px; border-radius: 10px; }
   .market { margin-left: auto; color: var(--warn); }
   ul { margin: 0; padding-left: 18px; }
   .mods { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-  .mods li { display: flex; justify-content: space-between; gap: 8px; padding: 3px 6px; border-radius: 4px; background: #232830; }
+  .mods li { display: flex; justify-content: space-between; gap: 8px; padding: 3px 6px; border-radius: 4px; background: var(--raise); }
   .mods li.ineffective { opacity: 0.6; }
   .mods li.unsupported { border-left: 3px solid var(--warn); }
   .meta { color: var(--muted); font-size: 12px; white-space: nowrap; }
   .reasons { color: var(--muted); font-size: 13px; }
   .small { font-size: 12px; }
-  .verdict { border-left: 4px solid var(--line); background: #232830; padding: 8px 10px; border-radius: 4px; }
+  .verdict { border-left: 4px solid var(--line); background: var(--raise); padding: 8px 10px; border-radius: 4px; }
   .verdict .vhead { display: flex; justify-content: space-between; gap: 8px; font-size: 16px; }
   .verdict ul { margin-top: 4px; font-size: 13px; color: var(--muted); }
   .verdict-equip { border-color: var(--good); }
   .verdict-equipCaution { border-color: var(--warn); }
   .verdict-sell { border-color: var(--accent); }
-  .verdict-keep { border-color: #6aa7e0; }
+  .verdict-keep { border-color: var(--keep); }
   .verdict-salvage { border-color: var(--bad); }
   .cmp { margin: 6px 0; }
   .neg { color: var(--bad); }
-  .wear { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; border-left: 4px solid var(--line); background: #232830; padding: 6px 10px; border-radius: 4px; }
+  .wear { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; border-left: 4px solid var(--line); background: var(--raise); padding: 6px 10px; border-radius: 4px; }
   .wear-ok { border-color: var(--good); }
   .wear-blocked { border-color: var(--bad); }
   .wear-unsure { border-color: var(--warn); }

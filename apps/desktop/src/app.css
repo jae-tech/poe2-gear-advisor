@@ -1,24 +1,43 @@
+/* Colours from a crossbow: steel, iron plate, bone and brass. */
 :root {
   color-scheme: dark;
-  --bg: #14161a;
-  --panel: #1d2026;
-  --line: #2c313a;
-  --text: #e6e8ec;
-  --muted: #9aa3b2;
-  --accent: #d9a441;
-  --good: #5cc98a;
-  --warn: #e0a64a;
-  --bad: #e06c6c;
-  font-family: 'Segoe UI', 'Malgun Gothic', system-ui, sans-serif;
+  --bg: #232a2e;
+  --panel: #2e373c;
+  --raise: #384349;
+  --line: #475359;
+  --field: #1c2226;
+  --text: #e4e1d6;
+  --muted: #a3adae;
+  --accent: #c9973f;
+  --accent-ink: #1f1a10;
+  --good: #5fb3a1;
+  --warn: #e0b255;
+  --bad: #d9766a;
+  --keep: #7fa9d6;
+  --rarity-normal: #e4e1d6;
+  --rarity-magic: #9fb0ff;
+  --rarity-rare: #f0dc7a;
+  --rarity-unique: #e08a4b;
+  --display: 'Song Myung', 'Batang', serif;
+  font-family: 'Pretendard Variable', 'Malgun Gothic', system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--text); font-size: 14px; }
+body { margin: 0; background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.55; }
+a { color: var(--accent); }
+button, input, select, textarea { font: inherit; color: var(--text); }
 button {
-  background: var(--panel); color: var(--text); border: 1px solid var(--line);
-  border-radius: 6px; padding: 6px 12px; cursor: pointer; font: inherit;
+  background: var(--raise); border: 1px solid var(--line);
+  border-radius: 4px; padding: 6px 12px; cursor: pointer;
 }
 button:hover:not(:disabled) { border-color: var(--accent); }
-button:disabled { opacity: 0.5; cursor: not-allowed; }
+button:disabled { opacity: 0.55; cursor: not-allowed; }
+input:not([type='checkbox']):not([type='range']), select, textarea {
+  background: var(--field); border: 1px solid var(--line); border-radius: 4px; padding: 5px 8px;
+}
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 h1, h2, h3 { margin: 0 0 8px; }
+h2 { font-size: 15px; }
 .muted { color: var(--muted); }
-.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
+.small { font-size: 12px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 14px; }
+.page { max-width: 1040px; margin: 0 auto; padding: 16px 20px 32px; display: flex; flex-direction: column; gap: 14px; }
