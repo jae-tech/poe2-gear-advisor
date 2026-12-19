@@ -719,74 +719,8 @@ async fn open_portal(app: AppHandle) -> Result<(), String> {
         let _ = w.set_focus();
         return w.navigate(url).map_err(|e| e.to_string());
     }
-    // Its own folder, so sign-in data stays apart from the app's pages.
-    let data = app
-        .path()
-        .app_local_data_dir()
-        .map_err(|e| e.to_string())?
-        .join(PORTAL);
-    let window = WebviewWindowBuilder::new(&app, PORTAL, WebviewUrl::External(url))
-        .title("게임 시작")
+    let window = portal_window(&app, PORTAL, url)?
         .inner_size(1100.0, 800.0)
-        .data_directory(data)
-        .on_navigation(|url| {
-            let ok = launcher::portal_allows(url.as_str());
-            if ok && url.scheme() == "kakaogamesstarter" {
-                eprintln!("portal: starter link opened");
-            }
-            if !ok {
-                eprintln!("portal: blocked {}", url.host_str().unwrap_or(url.scheme()));
-            }
-            ok
-        })
-        .on_new_window(|url, _| {
-            if launcher::portal_allows(url.as_str()) {
-                eprintln!(
-                    "portal: popup {}{}",
-                    url.host_str().unwrap_or(""),
-                    url.path()
-                );
-                NewWindowResponse::Allow
-            } else {
-                eprintln!(
-                    "portal: blocked popup {}",
-                    url.host_str().unwrap_or(url.scheme())
-                );
-                NewWindowResponse::Deny
-            }
-        })
-        // Progress reports from the start script.
-        .on_document_title_changed(|_, title| {
-            if let Some(report) = title.strip_prefix("pga:") {
-                eprintln!("portal: {report}");
-            }
-        })
-        .on_page_load(|window, payload| {
-            let url = payload.url();
-            // The window has no address bar, so the title shows where it is.
-            if let Some(host) = url.host_str() {
-                let _ = window.set_title(&format!("게임 시작 — {host}"));
-            }
-            if payload.event() != PageLoadEvent::Finished {
-                return;
-            }
-            let script = window
-                .state::<PortalState>()
-                .0
-                .lock()
-                .unwrap()
-                .script_for(url);
-            // Host and path only: the query can carry tokens.
-            eprintln!(
-                "portal: loaded {}{} (press button: {})",
-                url.host_str().unwrap_or(""),
-                url.path(),
-                script.is_some()
-            );
-            if let Some(script) = script {
-                let _ = window.eval(&script);
-            }
-        })
         .build()
         .map_err(|e| e.to_string())?;
     // Closing only hides it: ending the browser would drop the sign-in session.
@@ -798,6 +732,98 @@ async fn open_portal(app: AppHandle) -> Result<(), String> {
         }
     });
     Ok(())
+}
+
+/// The sign-in window and the popups it opens share one set of rules.
+fn portal_window<'a>(
+    app: &'a AppHandle,
+    label: &str,
+    url: tauri::Url,
+) -> Result<WebviewWindowBuilder<'a, tauri::Wry, AppHandle>, String> {
+    // Its own folder, so sign-in data stays apart from the app's pages.
+    let data = app
+        .path()
+        .app_local_data_dir()
+        .map_err(|e| e.to_string())?
+        .join(PORTAL);
+    let opener = app.clone();
+    Ok(
+        WebviewWindowBuilder::new(app, label, WebviewUrl::External(url))
+            .title("게임 시작")
+            .data_directory(data)
+            .on_navigation(|url| {
+                let ok = launcher::portal_allows(url.as_str());
+                if ok && url.scheme() == "kakaogamesstarter" {
+                    eprintln!("portal: starter link opened");
+                }
+                if !ok {
+                    eprintln!("portal: blocked {}", url.host_str().unwrap_or(url.scheme()));
+                }
+                ok
+            })
+            // Popups get their own app window so the start script reaches them.
+            .on_new_window(move |url, features| {
+                if !launcher::portal_allows(url.as_str()) {
+                    eprintln!(
+                        "portal: blocked popup {}",
+                        url.host_str().unwrap_or(url.scheme())
+                    );
+                    return NewWindowResponse::Deny;
+                }
+                static NEXT: AtomicU64 = AtomicU64::new(1);
+                let label = format!("{PORTAL}-popup-{}", NEXT.fetch_add(1, Ordering::Relaxed));
+                eprintln!(
+                    "portal: popup {}{}",
+                    url.host_str().unwrap_or(""),
+                    url.path()
+                );
+                let blank = "about:blank".parse().expect("a fixed address");
+                let popup = portal_window(&opener, &label, blank).and_then(|b| {
+                    b.window_features(features)
+                        .build()
+                        .map_err(|e| e.to_string())
+                });
+                match popup {
+                    Ok(window) => NewWindowResponse::Create { window },
+                    Err(e) => {
+                        eprintln!("portal: popup failed: {e}");
+                        NewWindowResponse::Allow
+                    }
+                }
+            })
+            // Progress reports from the start script.
+            .on_document_title_changed(|_, title| {
+                if let Some(report) = title.strip_prefix("pga:") {
+                    eprintln!("portal: {report}");
+                }
+            })
+            .on_page_load(|window, payload| {
+                let url = payload.url();
+                // There is no address bar, so the title shows where it is.
+                if let Some(host) = url.host_str() {
+                    let _ = window.set_title(&format!("게임 시작 — {host}"));
+                }
+                if payload.event() != PageLoadEvent::Finished {
+                    return;
+                }
+                let script = window
+                    .state::<PortalState>()
+                    .0
+                    .lock()
+                    .unwrap()
+                    .script_for(url);
+                // Host and path only: the query can carry tokens.
+                eprintln!(
+                    "portal: loaded {}{} (press button: {})",
+                    url.host_str().unwrap_or(""),
+                    url.path(),
+                    script.is_some()
+                );
+                if let Some(script) = script {
+                    let _ = window.eval(&script);
+                }
+            }),
+    )
 }
 
 const SETTINGS_FILE: &str = "launcher_settings.json";
