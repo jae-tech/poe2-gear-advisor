@@ -283,7 +283,11 @@ fn parse_meta(line: &str, item: &mut Item, in_req_block: &mut bool) -> bool {
 /// "Level 40, 50 Str, 30 Dex" or "레벨 40, 힘 50".
 fn parse_requirement_list(v: &str, req: &mut Requirements) {
     for part in v.split(',') {
-        let tokens: Vec<&str> = part.split_whitespace().collect();
+        // The client marks a requirement the character does not meet yet.
+        let tokens: Vec<&str> = part
+            .split_whitespace()
+            .filter(|t| *t != "(unmet)")
+            .collect();
         if let [a, b] = tokens.as_slice() {
             if let Some(n) = leading_u32(a) {
                 apply_requirement(b, &n.to_string(), req);
