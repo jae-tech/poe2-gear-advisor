@@ -214,6 +214,8 @@ struct CharacterView {
     settings: CharacterSettings,
     candidates: Vec<Candidate>,
     log_found: bool,
+    /// The character used for wearability (chosen or automatic).
+    current: Option<Candidate>,
 }
 
 fn character_view(c: &Character) -> CharacterView {
@@ -221,6 +223,7 @@ fn character_view(c: &Character) -> CharacterView {
         settings: c.settings.clone(),
         candidates: c.candidates.clone(),
         log_found: c.log_found,
+        current: character::current(&c.settings, &c.candidates).cloned(),
     }
 }
 

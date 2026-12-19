@@ -1,9 +1,9 @@
 //! Reads the player's level and class from the game's log file.
 //!
-//! Only level-up lines are looked at. Everything else in the log (chat
+//! Only level-up, death and area join/leave lines are looked at. Everything else in the log (chat
 //! included) is skipped and never kept.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::PathBuf;
 
@@ -25,6 +25,10 @@ pub struct Candidate {
     pub level: u32,
     /// Level-ups seen for this name; the player's own characters have the most.
     pub ups: u32,
+    /// Seen joining or leaving the player's area, so it is someone else.
+    pub party: bool,
+    /// Order of the latest level-up or death; larger is newer.
+    pub last_active: u64,
 }
 
 /// Parses `... ] : <name>(<class>) 님이 <N>레벨이 되었습니다.`
@@ -49,11 +53,31 @@ pub fn parse_level_line(line: &str) -> Option<LevelUp> {
     })
 }
 
+/// The name in `: <name><suffix>`, a system line about one character.
+fn parse_name_line<'a>(line: &'a str, suffix: &str) -> Option<&'a str> {
+    let (_, message) = line.split_once("] ")?;
+    let name = message
+        .strip_prefix(": ")?
+        .trim_end()
+        .strip_suffix(suffix)?;
+    (!name.is_empty() && !name.contains([' ', ':', '('])).then_some(name)
+}
+
+/// The player's current character, as far as the log can tell: the newest
+/// level-up or death of a name that never joins or leaves as a party member.
+pub fn auto_pick(seen: &[Candidate]) -> Option<&Candidate> {
+    seen.iter()
+        .filter(|c| !c.party)
+        .max_by_key(|c| c.last_active)
+}
+
 /// Reads the log once, then only what was added since.
 pub struct LogReader {
     path: PathBuf,
     offset: u64,
     seen: BTreeMap<String, Candidate>,
+    party: BTreeSet<String>,
+    events: u64,
 }
 
 impl LogReader {
@@ -62,6 +86,8 @@ impl LogReader {
             path,
             offset: 0,
             seen: BTreeMap::new(),
+            party: BTreeSet::new(),
+            events: 0,
         }
     }
 
@@ -72,6 +98,7 @@ impl LogReader {
             // Emptied or replaced: start over.
             self.offset = 0;
             self.seen.clear();
+            self.party.clear();
         }
         file.seek(SeekFrom::Start(self.offset))?;
         let mut bytes = Vec::new();
@@ -81,6 +108,19 @@ impl LogReader {
             return Ok(());
         };
         for line in String::from_utf8_lossy(&bytes[..=end]).lines() {
+            if let Some(name) = parse_name_line(line, " 님이 지역에 들어왔습니다.")
+                .or_else(|| parse_name_line(line, " 님이 지역에서 나갔습니다."))
+            {
+                self.party.insert(name.to_string());
+                continue;
+            }
+            self.events += 1;
+            if let Some(c) = parse_name_line(line, " 님이 사망했습니다.")
+                .and_then(|name| self.seen.get_mut(name))
+            {
+                c.last_active = self.events;
+                continue;
+            }
             let Some(up) = parse_level_line(line) else {
                 continue;
             };
@@ -92,10 +132,13 @@ impl LogReader {
                     class: up.class.clone(),
                     level: up.level,
                     ups: 0,
+                    party: false,
+                    last_active: 0,
                 });
             c.class = up.class;
             c.level = up.level;
             c.ups += 1;
+            c.last_active = self.events;
         }
         self.offset += end as u64 + 1;
         Ok(())
@@ -104,6 +147,9 @@ impl LogReader {
     /// Most level-ups first.
     pub fn candidates(&self) -> Vec<Candidate> {
         let mut all: Vec<_> = self.seen.values().cloned().collect();
+        for c in &mut all {
+            c.party = self.party.contains(&c.name);
+        }
         all.sort_by(|a, b| b.ups.cmp(&a.ups).then_with(|| a.name.cmp(&b.name)));
         all
     }
@@ -121,10 +167,17 @@ pub struct CharacterSettings {
     pub game_folder: Option<String>,
 }
 
-/// `None` until the player has chosen a character that the log knows.
+/// The chosen character, or the automatic pick when none is chosen.
+pub fn current<'a>(settings: &CharacterSettings, seen: &'a [Candidate]) -> Option<&'a Candidate> {
+    match settings.name.as_deref() {
+        Some(name) => seen.iter().find(|c| c.name == name),
+        None => auto_pick(seen),
+    }
+}
+
+/// `None` when the log knows no such character.
 pub fn stats_for(settings: &CharacterSettings, seen: &[Candidate]) -> Option<CharacterStats> {
-    let name = settings.name.as_deref()?;
-    let me = seen.iter().find(|c| c.name == name)?;
+    let me = current(settings, seen)?;
     Some(CharacterStats {
         level: Some(me.level),
         str: settings.str,
@@ -223,15 +276,42 @@ mod tests {
             class: "위치헌터".into(),
             level: 40,
             ups: 2,
+            party: false,
+            last_active: 1,
         }];
         let mut settings = CharacterSettings::default();
-        assert_eq!(stats_for(&settings, &seen), None);
+        // No choice means automatic.
+        assert_eq!(stats_for(&settings, &seen).unwrap().level, Some(40));
         settings.name = Some("Gone".into());
+        // A typed choice that the log does not know is not replaced.
         assert_eq!(stats_for(&settings, &seen), None);
         settings.name = Some("Hunter".into());
         settings.int = Some(20);
         let me = stats_for(&settings, &seen).unwrap();
         assert_eq!((me.level, me.int, me.str), (Some(40), Some(20), None));
+    }
+
+    fn system(message: &str) -> String {
+        format!("2026/12/19 22:09:21 1 a [INFO Client 1] : {message}\r\n")
+    }
+
+    #[test]
+    fn automatic_choice_is_the_last_own_character_to_level_or_die() {
+        let p = temp("auto");
+        append(&p, up("Old", 8).as_bytes());
+        append(&p, up("Hunter", 40).as_bytes());
+        append(&p, up("Friend", 39).as_bytes());
+        append(&p, system("Friend 님이 지역에 들어왔습니다.").as_bytes());
+        append(&p, system("Friend 님이 사망했습니다.").as_bytes());
+        let mut r = LogReader::new(p.clone());
+        r.poll().unwrap();
+        assert_eq!(auto_pick(&r.candidates()).unwrap().name, "Hunter");
+
+        // Back on the old character: a death is enough to follow it.
+        append(&p, system("Old 님이 사망했습니다.").as_bytes());
+        r.poll().unwrap();
+        assert_eq!(auto_pick(&r.candidates()).unwrap().name, "Old");
+        std::fs::remove_file(p).unwrap();
     }
 
     #[test]

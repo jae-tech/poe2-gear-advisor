@@ -8,7 +8,7 @@
   let form = $state<CharacterSettings>({ name: null, str: null, dex: null, int: null, gameFolder: null });
   let message = $state<string | null>(null);
 
-  const me = $derived(view?.candidates.find((c) => c.name === view?.settings.name));
+  const me = $derived(view?.current);
 
   onMount(() => {
     getCharacter().then((v) => {
@@ -43,9 +43,9 @@
 <section class="panel">
   <h2>내 캐릭터</h2>
   {#if me}
-    <p><strong>{me.name}</strong> · {me.class} · {me.level}레벨</p>
+    <p><strong>{me.name}</strong> · {me.class} · {me.level}레벨{view?.settings.name ? '' : ' (자동)'}</p>
   {:else}
-    <p class="muted">캐릭터를 고르면 아이템마다 착용 가능 여부를 보여 줍니다.</p>
+    <p class="muted">레벨업이나 사망 기록이 생기면 캐릭터를 자동으로 잡습니다.</p>
   {/if}
   {#if view && !view.logFound}
     <p class="muted">게임 기록 파일을 찾지 못했습니다. 아래에 게임 설치 폴더를 입력해 주세요.</p>
@@ -53,8 +53,8 @@
   <label>
     캐릭터
     <select bind:value={form.name}>
-      <option value={null}>선택 안 함</option>
-      {#each view?.candidates ?? [] as c}
+      <option value={null}>자동</option>
+      {#each (view?.candidates ?? []).filter((c) => !c.party) as c}
         <option value={c.name}>{c.name} ({c.class}, {c.level}레벨)</option>
       {/each}
     </select>
@@ -68,11 +68,14 @@
     게임 설치 폴더 (비우면 자동)
     <input type="text" bind:value={form.gameFolder} />
   </label>
+  <p class="muted">
+    능력치는 비워 두어도 됩니다. 게임에서 복사한 아이템의 부족 표시(unmet)로 판단합니다.
+  </p>
   <button onclick={save}>저장</button>
   {#if message}<span class="muted">{message}</span>{/if}
   <p class="muted">
-    레벨과 직업은 게임 기록 파일의 레벨업 줄에서만 읽습니다. 파티원도 목록에 나오니 본인 캐릭터를
-    고르세요. 능력치는 기록에 없어 직접 입력합니다.
+    자동은 파티원을 뺀 캐릭터 중 가장 최근에 레벨업하거나 사망한 캐릭터입니다. 캐릭터를 바꾼
+    직후에 다르게 보이면 직접 고르세요. 거래 사이트에서 복사한 글에는 부족 표시가 없을 수 있습니다.
   </p>
 </section>
 

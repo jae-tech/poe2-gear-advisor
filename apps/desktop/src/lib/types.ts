@@ -110,10 +110,19 @@ export interface CharacterSettings {
   gameFolder: string | null;
 }
 
+export interface LogCharacter {
+  name: string;
+  class: string;
+  level: number;
+  ups: number;
+  party: boolean;
+}
+
 export interface CharacterView {
   settings: CharacterSettings;
-  candidates: { name: string; class: string; level: number; ups: number }[];
+  candidates: LogCharacter[];
   logFound: boolean;
+  current: LogCharacter | null;
 }
 
 export interface Assessment {

@@ -33,6 +33,7 @@ pub struct WearCheck {
 pub fn check_wear(req: &Requirements, me: &CharacterStats) -> WearCheck {
     let mut short = Vec::new();
     let mut unknown = Vec::new();
+    let mut by_client = Vec::new();
     for (key, label, need, have) in [
         ("level", "레벨", req.level, me.level),
         ("str", "힘", req.str, me.str),
@@ -48,6 +49,10 @@ pub fn check_wear(req: &Requirements, me: &CharacterStats) -> WearCheck {
         match have {
             Some(have) if have >= need => {}
             Some(have) => short.push(format!("{label} {need} 필요 (현재 {have})")),
+            // The client would have marked it if it were short.
+            None if key != "level" => {
+                by_client.push(format!("{label} {need}: 게임에 부족 표시 없음"))
+            }
             None => unknown.push(format!("{label} {need}: 현재 값을 몰라 확인 필요")),
         }
     }
@@ -59,6 +64,7 @@ pub fn check_wear(req: &Requirements, me: &CharacterStats) -> WearCheck {
         WearStatus::Ok
     };
     short.extend(unknown);
+    short.extend(by_client);
     WearCheck {
         status,
         reasons: short,

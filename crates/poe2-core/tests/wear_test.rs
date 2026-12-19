@@ -28,14 +28,26 @@ fn too_low_level_is_blocked() {
 }
 
 #[test]
-fn unknown_attribute_is_unsure_until_entered() {
+fn without_typed_attributes_the_client_mark_decides() {
     let r = req(Some(33), Some(54));
-    assert_eq!(check_wear(&r, &me(40)).status, WearStatus::Unsure);
+    let c = check_wear(&r, &me(40));
+    assert_eq!(c.status, WearStatus::Ok);
+    assert!(
+        c.reasons.iter().any(|r| r.contains("게임")),
+        "{:?}",
+        c.reasons
+    );
     let mut s = me(40);
     s.int = Some(20);
     assert_eq!(check_wear(&r, &s).status, WearStatus::Blocked);
     s.int = Some(54);
     assert_eq!(check_wear(&r, &s).status, WearStatus::Ok);
+}
+
+#[test]
+fn unknown_level_is_unsure() {
+    let c = check_wear(&req(Some(33), None), &CharacterStats::default());
+    assert_eq!(c.status, WearStatus::Unsure);
 }
 
 #[test]
