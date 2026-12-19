@@ -12,6 +12,8 @@ const HOME_HOST: &str = "pathofexile2.kakaogames.com";
 /// The popup the home page's start button opens.
 const START_HOST: &str = "pubsvc.kakaogames.com";
 const START_PATH: &str = "/gamestart/poe2.html";
+/// Shown after the trusted-PC check, with the last start button.
+const DONE_PATH: &str = "/securitycenter/completed.html";
 const MEMBER_HOST: &str = "member.kakaogames.com";
 /// Kakao's list of remembered accounts.
 const KAKAO_HOST: &str = "accounts.kakao.com";
@@ -25,6 +27,7 @@ pub struct AutoStart {
     member_left: u8,
     simple_left: u8,
     security_left: u8,
+    done_left: u8,
 }
 
 impl AutoStart {
@@ -36,6 +39,7 @@ impl AutoStart {
             member_left: 2,
             simple_left: 2,
             security_left: 0,
+            done_left: 1,
         }
     }
 
@@ -68,6 +72,11 @@ impl AutoStart {
                     &[".btn-start-game", "span.btn_g", ".popup__link--confirm"],
                 ))
             }
+            START_HOST if url.path() == DONE_PATH => {
+                self.done_left = self.done_left.checked_sub(1)?;
+                // Found by its label: its markup has not been seen.
+                Some(press_labelled(START_HOST, "게임시작"))
+            }
             MEMBER_HOST
                 if url.path().trim_end_matches('/') == "/login"
                     && !url.query_pairs().any(|(key, _)| key == "code") =>
@@ -98,6 +107,27 @@ impl AutoStart {
             _ => None,
         }
     }
+}
+
+/// Like [`press`], for a button known only by the words on it (spaces ignored).
+fn press_labelled(host: &str, label: &str) -> String {
+    format!(
+        r#"(() => {{
+  let tries = 0;
+  const timer = setInterval(() => {{
+    if (location.hostname !== "{host}" || ++tries > 40) {{
+      document.title = "pga:no button found on {host}";
+      return clearInterval(timer);
+    }}
+    const button = [...document.querySelectorAll('a, button, [role=button]')]
+      .find((e) => e.getClientRects().length > 0 && e.innerText.replace(/\s+/g, '') === "{label}");
+    if (!button) return;
+    clearInterval(timer);
+    document.title = "pga:pressed {label}";
+    button.click();
+  }}, 500);
+}})();"#
+    )
 }
 
 /// Every half second for up to 20 seconds, while the page is still on `host`:
@@ -194,6 +224,15 @@ mod tests {
         // Only that notice's button, never a generic confirm.
         assert!(s.contains("PC정보수집안내_확인_버튼"));
         assert!(!s.contains("btn-confirm"));
+        assert_eq!(script(&mut auto, url), None);
+    }
+
+    #[test]
+    fn the_start_button_after_the_pc_check_is_pressed_once() {
+        let url = "https://pubsvc.kakaogames.com/securitycenter/completed.html";
+        let mut auto = AutoStart::armed();
+        let s = script(&mut auto, url).unwrap();
+        assert!(s.contains("게임시작"), "{s}");
         assert_eq!(script(&mut auto, url), None);
     }
 
