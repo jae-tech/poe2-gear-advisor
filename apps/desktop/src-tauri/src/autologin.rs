@@ -58,6 +58,11 @@ impl AutoStart {
         self
     }
 
+    /// The starter link opened now is the PC check's, not the game's.
+    pub fn on_security(&self) -> bool {
+        self.on_security
+    }
+
     /// The starter link was opened. Outside the PC check that starts the game,
     /// so nothing is left to press; pressing again would start it twice.
     ///

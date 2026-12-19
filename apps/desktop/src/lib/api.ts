@@ -60,3 +60,5 @@ export const marketLookup = () => invoke<MarketSummary>('market_lookup');
 export const getCharacter = () => invoke<CharacterView>('get_character');
 export const saveCharacter = (settings: CharacterSettings) =>
   invoke<CharacterView>('save_character', { settings });
+export const gameProcessRunning = () => invoke<boolean>('game_process_running');
+export const showPortal = () => invoke<void>('show_portal');

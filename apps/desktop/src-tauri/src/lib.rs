@@ -4,6 +4,7 @@
 mod autologin;
 mod character;
 mod launcher;
+mod portal_watch;
 mod state;
 
 use autologin::AutoStart;
@@ -16,11 +17,13 @@ use poe2_core::{
 };
 use poe2_llm::{LlmConfig, LlmEvent, Provider};
 use poe2_market::{MarketClient, MarketConfig, MarketSummary};
+use portal_watch::{needs_player, Step, Watch};
 use serde::Serialize;
 use state::{AppState, AppStatus, GameMode, HotkeyAction, DEFAULT_HOTKEY};
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Instant;
 use tauri::webview::{NewWindowResponse, PageLoadEvent};
 use tauri::{
     AppHandle, Emitter, Manager, PhysicalPosition, State, WebviewUrl, WebviewWindowBuilder,
@@ -702,6 +705,96 @@ const PORTAL: &str = "portal";
 #[derive(Default)]
 struct PortalState(Mutex<AutoStart>);
 
+/// The start that is in progress, if any.
+#[derive(Default)]
+struct PortalWatch(Mutex<Option<Watch>>);
+
+/// Tells the main screen how far the start got.
+fn portal_status(app: &AppHandle, status: &str) {
+    let _ = app.emit("portal-status", status);
+}
+
+#[tauri::command]
+fn game_process_running(state: State<AppState>) -> bool {
+    let mut wanted = state.0.lock().unwrap().process_names.clone();
+    wanted.extend(
+        launcher::DEFAULT_PROCESS_NAMES
+            .iter()
+            .map(|n| n.to_string()),
+    );
+    let names = running_process_names();
+    launcher::any_running(names.iter().map(String::as_str), &wanted)
+}
+
+/// Shows a hidden start window because the player is needed there.
+fn reveal(app: &AppHandle, label: &str) {
+    let window = app
+        .get_webview_window(label)
+        .or_else(|| app.get_webview_window(PORTAL));
+    if let Some(w) = window {
+        let _ = w.show();
+        let _ = w.unminimize();
+        // The official pages are not responsive: use the whole screen.
+        if w.label() == PORTAL {
+            let _ = w.maximize();
+        }
+        let _ = w.set_focus();
+    }
+}
+
+#[tauri::command]
+fn show_portal(app: AppHandle) {
+    let label = app
+        .state::<PortalWatch>()
+        .0
+        .lock()
+        .unwrap()
+        .as_ref()
+        .map(|w| w.label.clone());
+    reveal(&app, label.as_deref().unwrap_or(PORTAL));
+}
+
+/// The main window only hides, keeping the sign-in; popups are done with.
+fn put_away_portal(app: &AppHandle) {
+    for (label, window) in app.webview_windows() {
+        if label == PORTAL {
+            let _ = window.hide();
+        } else if label.starts_with("portal-popup") {
+            let _ = window.close();
+        }
+    }
+}
+
+fn watch_start(app: AppHandle, generation: u64) {
+    std::thread::spawn(move || loop {
+        std::thread::sleep(std::time::Duration::from_secs(2));
+        let running = game_process_running(app.state::<AppState>());
+        let (step, label) = match app.state::<PortalWatch>().0.lock().unwrap().as_mut() {
+            Some(w) if w.generation == generation => {
+                (w.step(running, Instant::now()), w.label.clone())
+            }
+            // A newer press has its own watcher.
+            _ => return,
+        };
+        match step {
+            Step::Wait => continue,
+            Step::Reveal => {
+                eprintln!("portal: stalled, showing {label}");
+                reveal(&app, &label);
+                portal_status(&app, "needs-player");
+                continue;
+            }
+            Step::Running => {
+                put_away_portal(&app);
+                portal_status(&app, "running");
+            }
+            Step::CheckLauncher => portal_status(&app, "check-launcher"),
+            Step::Stop => portal_status(&app, "idle"),
+        }
+        return;
+    });
+}
+
 /// One press: the official page opens in an app window and the game-start button
 /// is pressed. The player signs in there themselves when needed. The window gets
 /// no app permissions (it is not in any capability).
@@ -712,17 +805,21 @@ async fn open_portal(app: AppHandle, confirm_pc: bool) -> Result<(), String> {
     let url: tauri::Url = launcher::DEFAULT_PORTAL_URL
         .parse()
         .map_err(|_| "주소 형식이 올바르지 않습니다.")?;
+    if game_process_running(app.state::<AppState>()) {
+        return Err("게임이 이미 실행 중입니다.".into());
+    }
+    static PRESS: AtomicU64 = AtomicU64::new(1);
+    let generation = PRESS.fetch_add(1, Ordering::Relaxed);
     *app.state::<PortalState>().0.lock().unwrap() = AutoStart::armed().confirming_pc(confirm_pc);
+    *app.state::<PortalWatch>().0.lock().unwrap() =
+        Some(Watch::new(generation, confirm_pc, Instant::now()));
+    portal_status(&app, "working");
+    watch_start(app.clone(), generation);
     if let Some(w) = app.get_webview_window(PORTAL) {
-        let _ = w.show();
-        let _ = w.unminimize();
-        let _ = w.set_focus();
         return w.navigate(url).map_err(|e| e.to_string());
     }
     let window = portal_window(&app, PORTAL, url)?
-        // The official pages are not responsive: use the whole screen.
         .inner_size(1400.0, 900.0)
-        .maximized(true)
         .build()
         .map_err(|e| e.to_string())?;
     // Closing only hides it: ending the browser would drop the sign-in session.
@@ -753,17 +850,25 @@ fn portal_window<'a>(
     Ok(
         WebviewWindowBuilder::new(app, label, WebviewUrl::External(url))
             .title("게임 시작")
+            // Hidden unless the player is needed.
+            .visible(false)
             .data_directory(data)
             .on_navigation(move |url| {
                 let ok = launcher::portal_allows(url.as_str());
                 if ok && url.scheme() == "kakaogamesstarter" {
                     eprintln!("portal: starter link opened");
-                    let ours = starter
-                        .state::<PortalState>()
-                        .0
-                        .lock()
-                        .unwrap()
-                        .starter_opened();
+                    let (ours, for_game) = {
+                        let state = starter.state::<PortalState>();
+                        let mut auto = state.0.lock().unwrap();
+                        let for_game = !auto.on_security();
+                        (auto.starter_opened(), for_game)
+                    };
+                    if ours && for_game {
+                        if let Some(w) = starter.state::<PortalWatch>().0.lock().unwrap().as_mut() {
+                            w.starter_for_game(Instant::now());
+                        }
+                        portal_status(&starter, "starting");
+                    }
                     if let Some(link) = autologin::handler_link(url).filter(|_| ours) {
                         // Handled here, so the webview must not open it too. If
                         // Windows refuses, the webview asks as usual.
@@ -823,6 +928,18 @@ fn portal_window<'a>(
                 }
                 if payload.event() != PageLoadEvent::Finished {
                     return;
+                }
+                let app = window.app_handle();
+                let needed = match app.state::<PortalWatch>().0.lock().unwrap().as_mut() {
+                    Some(w) => {
+                        w.activity(window.label(), Instant::now());
+                        needs_player(url, w.confirm_pc)
+                    }
+                    None => false,
+                };
+                if needed {
+                    reveal(app, window.label());
+                    portal_status(app, "needs-player");
                 }
                 let script = window
                     .state::<PortalState>()
@@ -1251,6 +1368,7 @@ pub fn run() {
         .manage(ProfileState(Mutex::new(BuildProfile::default())))
         .manage(CharacterState::default())
         .manage(PortalState::default())
+        .manage(PortalWatch::default())
         .setup(|app| {
             let handle = app.handle().clone();
             let registered = app
@@ -1275,6 +1393,8 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            game_process_running,
+            show_portal,
             assess_text,
             get_character,
             save_character,

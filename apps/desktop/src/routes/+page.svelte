@@ -9,6 +9,8 @@
     assessText,
     copySample,
     findGameProcesses,
+    gameProcessRunning,
+    showPortal,
     openOfficialPage,
     openPortal,
     saveLauncherSettings,
@@ -51,6 +53,19 @@
   }
 
   let confirmPc = $state(false);
+  let running = $state(false);
+  let startStatus = $state('idle');
+
+  const startLabel: Record<string, string> = {
+    working: '뒤에서 로그인과 게임 시작을 진행하는 중입니다…',
+    'needs-player': '직접 확인이 필요합니다. 열린 창에서 진행해 주세요.',
+    starting: '스타터를 실행했습니다. 게임이 켜지길 기다리는 중입니다…',
+    'check-launcher': '게임이 아직 켜지지 않았습니다. 런처 창을 확인해 주세요.'
+  };
+
+  async function checkRunning() {
+    running = await gameProcessRunning();
+  }
 
   function setConfirmPc(on: boolean) {
     confirmPc = on;
@@ -88,8 +103,16 @@
     });
     listSamples().then((s) => (samples = s));
     const un = listen('status-changed', refresh);
+    const unStart = listen<string>('portal-status', (e) => {
+      startStatus = e.payload;
+      checkRunning();
+    });
+    checkRunning();
+    const timer = setInterval(checkRunning, 3000);
     return () => {
       un.then((f) => f());
+      unStart.then((f) => f());
+      clearInterval(timer);
     };
   });
 
@@ -154,7 +177,7 @@
       <p class="muted small">
         게임을 켜지 않아도 됩니다. 위 두 옵션 중 하나를 켜면 동작합니다. 아이템을 Ctrl+C로 복사하면
         오버레이가 뜨고, 핫키를 누르면 닫거나 다시 엽니다. 아이템이 아닌 복사는 무시하며 키 입력을
-        감시하거나 대신 보내지 않습니다. 스타터는 묻지 않고 바로 실행합니다.
+        감시하거나 대신 보내지 않습니다.
       </p>
     {:else}
       <p class="muted">상태 불러오는 중…</p>
@@ -163,15 +186,23 @@
 
   <section class="panel">
     <h2>게임 시작</h2>
-    <button onclick={startGame}>게임 시작</button>
+    <button onclick={startGame} disabled={running}>{running ? '게임 실행 중' : '게임 시작'}</button>
+    <button onclick={showPortal}>시작 창 보기</button>
+    <p role="status">
+      {#if running}
+        <strong>● 게임 실행 중</strong>
+      {:else}
+        {startLabel[startStatus] ?? ''}
+      {/if}
+    </p>
     <label>
       <input type="checkbox" checked={confirmPc} onchange={(e) => setConfirmPc(e.currentTarget.checked)} />
       지정 PC 확인도 자동 (PC 정보 수집에 매번 동의합니다)
     </label>
     <p class="muted">
-      버튼을 누르면 공식 페이지를 열고, 카카오가 기억하는 첫 번째 계정으로 로그인한 뒤 게임 시작을
+      버튼을 누르면 창을 띄우지 않고 공식 페이지를 열어, 카카오가 기억하는 첫 번째 계정으로 로그인한 뒤 게임 시작을
       누릅니다. 처음 한 번은 직접 로그인하며 "간편로그인 정보 저장"을 켜세요. 앱은 비밀번호를 다루지
-      않습니다. 아래를 켜지 않으면 지정 PC 확인은 직접 누릅니다. 자동 누르기는 약관상 문제가 될 수 있습니다.
+      않습니다. 직접 하실 일이 생기면 창이 나타납니다. 스타터는 묻지 않고 바로 실행합니다. 아래를 켜지 않으면 지정 PC 확인은 직접 누릅니다. 자동 누르기는 약관상 문제가 될 수 있습니다.
     </p>
   </section>
 
