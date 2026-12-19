@@ -134,3 +134,30 @@ fn rare_ring_reads_life_leech_and_life_on_kill() {
         ]
     );
 }
+
+#[test]
+fn energy_shield_body_armour_is_fully_read() {
+    let path = format!(
+        "{}/tests/fixtures/ko/real_extra_body_02.txt",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let item = parse_item(&std::fs::read_to_string(path).unwrap()).unwrap();
+    assert_eq!(item.requirements.int, Some(54));
+    let ids: Vec<_> = item
+        .mods
+        .iter()
+        .map(|m| m.canonical_stat_id.as_deref().unwrap_or("?"))
+        .collect();
+    assert_eq!(
+        ids,
+        [
+            "maximum_energy_shield",
+            "physical_thorns",
+            "maximum_energy_shield",
+            "increased_energy_shield",
+            "life_regeneration",
+            "cold_resistance",
+            "lightning_resistance",
+        ]
+    );
+}
