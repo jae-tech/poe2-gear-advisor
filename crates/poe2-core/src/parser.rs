@@ -19,11 +19,11 @@ const SEPARATOR: &str = "--------";
 
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum ParseError {
-    #[error("clipboard text is empty")]
+    #[error("복사한 글이 비어 있습니다. 게임에서 아이템에 마우스를 올리고 Ctrl+C를 누르세요.")]
     Empty,
-    #[error("text does not look like a copied item (no rarity line)")]
+    #[error("아이템 글이 아닙니다. 게임에서 Ctrl+C로 복사한 글 전체를 붙여넣으세요.")]
     NotAnItem,
-    #[error("item has no base type line")]
+    #[error("아이템 종류 줄이 없습니다. 게임에서 Ctrl+C로 복사한 글 전체를 붙여넣으세요.")]
     MissingBaseType,
 }
 

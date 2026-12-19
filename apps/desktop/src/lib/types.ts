@@ -76,6 +76,8 @@ export interface Verdict {
 
 export interface StatDelta {
   canonicalStatId: string;
+  /** Empty in history saved before it existed. */
+  labelKo: string;
   before: number;
   after: number;
   delta: number;
@@ -127,6 +129,8 @@ export interface CharacterView {
 
 export interface Assessment {
   wear: WearCheck | null;
+  /** Who it was judged for. Missing in older history. */
+  basis?: string | null;
   item: Item;
   result: ItemValueResult;
   comparisons: ComparisonResult[];

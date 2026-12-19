@@ -11,6 +11,7 @@ mod state;
 use autologin::AutoStart;
 use character::{Candidate, CharacterSettings, LogReader};
 use poe2_core::compare::BuildProfile;
+use poe2_core::verdict::apply_wear;
 use poe2_core::wear::{check_wear, WearCheck};
 use poe2_core::{
     compare_all_slots, decide, parse_item, ComparisonResult, Item, ItemValueEngine,
@@ -50,6 +51,8 @@ struct Assessment {
     verdict: Verdict,
     /// Only when the player has chosen their character.
     wear: Option<WearCheck>,
+    /// Who it was judged for, so an old verdict can be told from a new one.
+    basis: Option<String>,
 }
 
 /// Optional local-LLM explanation state. The config is saved to disk; the
@@ -220,7 +223,7 @@ const SAMPLES: &[(&str, &str, &str)] = &[
     ),
     (
         "ring_unknown",
-        "미인식 옵션 반지 (판단 보류)",
+        "미인식 옵션 반지 (보류)",
         include_str!("../../../../crates/poe2-core/tests/fixtures/en/ring_unknown_mods.txt"),
     ),
 ];
@@ -249,6 +252,7 @@ fn assess(text: &str, profile: &BuildProfile) -> Result<Assessment, String> {
         comparisons,
         verdict,
         wear: None,
+        basis: None,
     })
 }
 
@@ -354,12 +358,20 @@ fn watch_game_log(app: AppHandle) {
 }
 
 fn with_wear(app: &AppHandle, mut assessment: Assessment) -> Assessment {
-    let me = {
+    let (me, basis) = {
         let state = app.state::<CharacterState>();
         let c = state.0.lock().unwrap();
-        character::stats_for(&c.settings, &c.candidates)
+        (
+            character::stats_for(&c.settings, &c.candidates),
+            character::current(&c.settings, &c.candidates)
+                .map(|me| format!("{}레벨 {} 기준", me.level, me.class)),
+        )
     };
     assessment.wear = me.map(|me| check_wear(&assessment.item.requirements, &me));
+    if let Some(wear) = &assessment.wear {
+        apply_wear(&mut assessment.verdict, wear);
+    }
+    assessment.basis = basis;
     assessment
 }
 

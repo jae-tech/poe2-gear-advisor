@@ -1,14 +1,10 @@
 <script lang="ts">
   import type { Assessment } from './types';
+  import { rarityLabel, slotLabel } from './labels';
 
   let { data }: { data: Assessment } = $props();
 
   const gradeLabel = { a: 'A', b: 'B', c: 'C', d: 'D' } as const;
-  const actionLabel = {
-    sellOrKeepReview: '판매/보관 검토',
-    hold: '판단 보류',
-    vendorCandidate: '상점 처분 후보'
-  } as const;
   const confLabel = { low: '낮음', medium: '중간', high: '높음' } as const;
 
   const wearLabel = { ok: '착용 가능', blocked: '지금은 착용 불가', unsure: '착용 확인 필요' } as const;
@@ -27,7 +23,7 @@
     <div>
       <h2>{item.name ?? item.baseType}</h2>
       <div class="muted">
-        {item.baseType}{item.itemLevel ? ` · iLv ${item.itemLevel}` : ''} · {item.rarity}
+        {item.baseType}{item.itemLevel ? ` · 아이템 레벨 ${item.itemLevel}` : ''} · {rarityLabel(item.rarity)}
       </div>
     </div>
     <div class="grade grade-{r.grade ?? 'none'}">
@@ -45,8 +41,9 @@
 
   <div class="verdict verdict-{v.kind}">
     <div class="vhead">
-      <strong>{v.labelKo}{v.slot ? ` → ${v.slot}` : ''}</strong>
+      <strong>{v.labelKo}{v.slot ? ` → ${slotLabel(v.slot)}` : ''}</strong>
       {#if v.salvageMethod}<span class="muted small">{methodLabel[v.salvageMethod]}</span>{/if}
+      {#if data.basis}<span class="muted small">{data.basis}</span>{/if}
     </div>
     <ul>{#each v.reasons as reason}<li>{reason}</li>{/each}</ul>
   </div>
@@ -56,12 +53,12 @@
       <summary>장비 비교</summary>
       {#each data.comparisons.filter((c) => c.compatible) as c}
         <div class="cmp">
-          <strong>{c.slot}</strong>
+          <strong>{slotLabel(c.slot)}</strong>
           {#if c.score !== null}<span class="muted">점수 {c.score >= 0 ? '+' : ''}{c.score.toFixed(2)}</span>{/if}
           <ul>
             {#each c.rawDelta as d}
               <li class:neg={d.delta < 0}>
-                {d.canonicalStatId}: {d.before} → {d.after} ({d.delta >= 0 ? '+' : ''}{+d.delta.toFixed(1)})
+                {d.labelKo || d.canonicalStatId}: {d.before} → {d.after} ({d.delta >= 0 ? '+' : ''}{+d.delta.toFixed(1)})
               </li>
             {/each}
             {#each c.targetWarnings as w}<li class="neg">⚠ {w.message}</li>{/each}
@@ -72,7 +69,6 @@
   {/if}
 
   <div class="row">
-    <span class="tag">{actionLabel[r.suggestedAction]}</span>
     <span class="muted">신뢰도 {confLabel[r.confidence]}</span>
     <span class="market">{r.marketNote}</span>
   </div>

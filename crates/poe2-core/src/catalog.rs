@@ -68,6 +68,18 @@ impl ModCatalog {
         self.mods.iter().find(|m| m.canonical_stat_id == id)
     }
 
+    /// The stat's Korean name without the number placeholders.
+    pub fn label_ko(&self, id: &str) -> String {
+        let Some(template) = self.get(id).and_then(|m| m.templates.ko.first()) else {
+            return "알 수 없는 옵션".to_string();
+        };
+        let mut s = template.replace("#%를", "일부를");
+        for mark in ["+#%", "#~#", "#%", "+#", "#"] {
+            s = s.replace(mark, "");
+        }
+        s.split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
     /// Finds the first template that matches `line` exactly. Tries the given
     /// locale first, then the other one, because players sometimes paste
     /// English text into a Korean client setup.

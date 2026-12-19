@@ -35,6 +35,9 @@ pub struct BuildProfile {
 #[serde(rename_all = "camelCase")]
 pub struct StatDelta {
     pub canonical_stat_id: String,
+    /// Korean name; empty in history saved before it existed.
+    #[serde(default)]
+    pub label_ko: String,
     pub before: f64,
     pub after: f64,
     pub delta: f64,
@@ -72,6 +75,25 @@ pub struct ComparisonResult {
 /// Returns the slot group (`ring`) for an equipment key (`ring2`).
 pub fn slot_group(key: &str) -> &str {
     key.trim_end_matches(|c: char| c.is_ascii_digit())
+}
+
+/// The name of an equipment key as the player knows it.
+pub fn slot_label_ko(key: &str) -> String {
+    let name = match slot_group(key) {
+        "ring" => "반지",
+        "amulet" => "목걸이",
+        "belt" => "허리띠",
+        "helmet" => "투구",
+        "body" => "갑옷",
+        "gloves" => "장갑",
+        "boots" => "장화",
+        "shield" => "방패",
+        _ => return key.to_string(),
+    };
+    match &key[slot_group(key).len()..] {
+        "" => name.to_string(),
+        n => format!("{name} {n}"),
+    }
 }
 
 /// Equipment slot keys a candidate of this slot group can go into.
@@ -149,9 +171,9 @@ pub fn compare_item(
         result.compatible = false;
         result.unsupported.clear();
         result.reasons.push(format!(
-            "이 아이템({})은 '{}' 슬롯에 장착할 수 없습니다.",
+            "이 아이템({})은 {} 칸에 낄 수 없습니다.",
             candidate.item_class.as_deref().unwrap_or("알 수 없음"),
-            slot_key
+            slot_label_ko(slot_key)
         ));
         return result;
     }
@@ -165,7 +187,8 @@ pub fn compare_item(
         }
     } else {
         result.reasons.push(format!(
-            "'{slot_key}' 슬롯에 등록된 장비가 없어 빈 슬롯과 비교합니다."
+            "{} 칸에 등록된 장비가 없어 빈 칸과 비교합니다.",
+            slot_label_ko(slot_key)
         ));
     }
 
@@ -179,6 +202,7 @@ pub fn compare_item(
         if (after - before).abs() > f64::EPSILON {
             result.raw_delta.push(StatDelta {
                 canonical_stat_id: id.clone(),
+                label_ko: catalog.label_ko(id),
                 before,
                 after,
                 delta: after - before,
@@ -204,12 +228,14 @@ pub fn compare_item(
         let a = totals_after.get(id).copied().unwrap_or(0.0);
         let msg = if a < target && a < b {
             Some(format!(
-                "{id}: 등록 장비 합계 {b:.0} → {a:.0}, 목표 {target:.0}에 {:.0} 부족합니다.",
+                "{}: 등록 장비 합계 {b:.0} → {a:.0}, 목표 {target:.0}에 {:.0} 부족합니다.",
+                catalog.label_ko(id),
                 target - a
             ))
         } else if a < target && b >= target {
             Some(format!(
-                "{id}: 목표 {target:.0} 아래로 내려갑니다 ({a:.0})."
+                "{}: 목표 {target:.0} 아래로 내려갑니다 ({a:.0}).",
+                catalog.label_ko(id)
             ))
         } else {
             None

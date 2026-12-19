@@ -18,7 +18,7 @@
   };
   const filters: { id: Group | 'all'; label: string }[] = [
     { id: 'all', label: '전체' },
-    { id: 'equip', label: '착용' },
+    { id: 'equip', label: '교체' },
     { id: 'sell', label: '판매·보관' },
     { id: 'salvage', label: '분해' },
     { id: 'hold', label: '보류' }

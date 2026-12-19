@@ -71,7 +71,7 @@
     <input type="text" bind:value={form.gameFolder} />
   </label>
   <p class="muted">
-    능력치는 비워 두어도 됩니다. 게임에서 복사한 아이템의 부족 표시(unmet)로 판단합니다.
+    능력치는 비워 두어도 됩니다. 게임에서 복사한 아이템의 부족 표시로 판단합니다.
   </p>
   <button onclick={save}>저장</button>
   {#if message}<span class="muted">{message}</span>{/if}

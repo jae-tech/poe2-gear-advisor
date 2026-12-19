@@ -10,18 +10,8 @@
     setEquipment
   } from '$lib/api';
   import type { ArchetypeInfo, BuildProfile, StatInfo } from '$lib/types';
+  import { SLOTS } from '$lib/labels';
 
-  const SLOTS: [string, string][] = [
-    ['ring1', '반지 1'],
-    ['ring2', '반지 2'],
-    ['amulet', '목걸이'],
-    ['belt', '허리띠'],
-    ['helmet', '투구'],
-    ['body', '갑옷'],
-    ['gloves', '장갑'],
-    ['boots', '장화'],
-    ['shield', '방패']
-  ];
   const TARGETS: [string, string][] = [
     ['fire_resistance', '화염 저항 합계 목표'],
     ['cold_resistance', '냉기 저항 합계 목표'],
