@@ -6,7 +6,7 @@ mod character;
 mod launcher;
 mod state;
 
-use autologin::{AutoStart, Login};
+use autologin::AutoStart;
 use character::{Candidate, CharacterSettings, LogReader};
 use poe2_core::compare::BuildProfile;
 use poe2_core::wear::{check_wear, WearCheck};
@@ -701,45 +701,9 @@ const PORTAL: &str = "portal";
 #[derive(Default)]
 struct PortalState(Mutex<AutoStart>);
 
-/// The one saved login, in the Windows Credential Manager.
-fn login_entry() -> Result<keyring::Entry, String> {
-    keyring::Entry::new("poe2-gear-advisor", "kakao-login").map_err(|e| e.to_string())
-}
-
-fn read_login() -> Option<Login> {
-    let secret = login_entry().ok()?.get_password().ok()?;
-    serde_json::from_str(&secret).ok()
-}
-
-/// The saved account id, never the password.
-#[tauri::command]
-fn saved_login_id() -> Option<String> {
-    read_login().map(|l| l.id)
-}
-
-#[tauri::command]
-fn save_login(id: String, password: String) -> Result<(), String> {
-    let id = id.trim().to_string();
-    if id.is_empty() || password.is_empty() {
-        return Err("아이디와 비밀번호를 모두 입력해 주세요.".into());
-    }
-    let secret = serde_json::to_string(&Login { id, password }).map_err(|e| e.to_string())?;
-    login_entry()?
-        .set_password(&secret)
-        .map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-fn delete_login() -> Result<(), String> {
-    match login_entry()?.delete_credential() {
-        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-        Err(e) => Err(e.to_string()),
-    }
-}
-
-/// One press: the official page opens in an app window, which signs in with the
-/// saved login and presses the game-start button. The window gets no app
-/// permissions (it is not in any capability).
+/// One press: the official page opens in an app window and the game-start button
+/// is pressed. The player signs in there themselves when needed. The window gets
+/// no app permissions (it is not in any capability).
 ///
 /// Async: creating a window from a sync command deadlocks on Windows.
 #[tauri::command]
@@ -797,15 +761,13 @@ async fn open_portal(app: AppHandle) -> Result<(), String> {
             if payload.event() != PageLoadEvent::Finished {
                 return;
             }
-            let login = read_login();
             let script = window
                 .state::<PortalState>()
                 .0
                 .lock()
                 .unwrap()
-                .script_for(url, login.as_ref());
+                .script_for(url);
             if let Some(script) = script {
-                // Never log the script: it may hold the password.
                 let _ = window.eval(&script);
             }
         })
@@ -1263,9 +1225,6 @@ pub fn run() {
             save_launcher_settings,
             open_official_page,
             open_portal,
-            saved_login_id,
-            save_login,
-            delete_login,
             open_trade_site,
             copy_trade_checklist,
             find_game_processes,

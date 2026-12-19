@@ -23,7 +23,3 @@ sysinfo = { version = "0.40.5", default-features = false, features = ["system"] 
 tauri-plugin-opener = "2.7.3"
 poe2-llm = { version = "0.1.0", path = "../../../crates/poe2-llm" }
 poe2-market = { path = "../../../crates/poe2-market" }
-
-[target.'cfg(windows)'.dependencies]
-# Windows Credential Manager, for the saved game login.
-keyring = { version = "3", features = ["windows-native"] }
