@@ -91,6 +91,10 @@ pub fn build_checklist(
             continue;
         }
         let current = m.values.iter().sum::<f64>() / m.values.len() as f64;
+        // A penalty roll (e.g. -10% resistance) is nothing to search for.
+        if current <= 0.0 {
+            continue;
+        }
         mods.push(TradeMod {
             canonical_stat_id: id.to_string(),
             text_ko: def.templates.ko.first().cloned().unwrap_or_default(),
@@ -208,7 +212,7 @@ mod tests {
     fn text_has_both_languages_and_a_price_disclaimer() {
         let t = checklist(RING).to_text();
         assert!(
-            t.contains("- 최대 생명력 +56 | +56 to maximum Life\n"),
+            t.contains("- 생명력 최대치 +56 | +56 to maximum Life\n"),
             "{t}"
         );
         assert!(
@@ -258,6 +262,16 @@ mod tests {
         let text = "Item Class: Boots\nRarity: Rare\nGale Stride\nLeatherplate Boots\n--------\nItem Level: 72\n--------\n+60 to maximum Life\n+30% to Fire Resistance\n";
         let c = checklist(text);
         assert_eq!(c.mods.len(), 2);
+    }
+
+    #[test]
+    fn negative_rolls_are_not_searched() {
+        let text = RING.replace("+20% to Cold Resistance", "-10% to Cold Resistance");
+        let c = checklist(&text);
+        assert!(c
+            .mods
+            .iter()
+            .all(|m| m.canonical_stat_id != "cold_resistance"));
     }
 
     #[test]

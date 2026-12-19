@@ -104,7 +104,11 @@ pub fn match_template(template: &str, line: &str) -> Option<Vec<f64>> {
     let mut values = Vec::with_capacity(parts.len().saturating_sub(1));
 
     for (i, literal) in parts.iter().enumerate() {
-        rest = rest.strip_prefix(literal)?;
+        rest = rest.strip_prefix(literal).or_else(|| {
+            // A `+#` template also reads a negative roll such as `-10%`.
+            let head = literal.strip_suffix('+')?;
+            rest.strip_prefix(head).filter(|r| r.starts_with('-'))
+        })?;
         if i + 1 == parts.len() {
             break;
         }
