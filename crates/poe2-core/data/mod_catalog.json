@@ -674,6 +674,29 @@
       "polarity": "positive",
       "referenceMax": null,
       "sourceRef": "real-ko-item (en wording unverified)"
+    },
+    {
+      "canonicalStatId": "increased_fire_damage",
+      "templates": {
+        "en": [
+          "#% increased Fire Damage"
+        ],
+        "ko": [
+          "화염 피해 #% 증가"
+        ]
+      },
+      "applicableSlots": [
+        "ring",
+        "amulet"
+      ],
+      "tags": [
+        "damage",
+        "elemental",
+        "fire"
+      ],
+      "polarity": "positive",
+      "referenceMax": null,
+      "sourceRef": "real-ko-item (en wording unverified)"
     }
   ]
 }

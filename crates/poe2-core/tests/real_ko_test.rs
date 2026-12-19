@@ -99,3 +99,17 @@ fn rare_amulet_reads_mana_crit_damage_and_life_regen() {
         ]
     );
 }
+
+#[test]
+fn rare_ring_reads_increased_fire_damage() {
+    let path = format!(
+        "{}/tests/fixtures/ko/real_03.txt",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let item = parse_item(&std::fs::read_to_string(path).unwrap()).unwrap();
+    assert_eq!(
+        item.mods[1].canonical_stat_id.as_deref(),
+        Some("increased_fire_damage")
+    );
+    assert_eq!(item.mods[1].values, [12.0]);
+}
