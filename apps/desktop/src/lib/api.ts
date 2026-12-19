@@ -42,6 +42,7 @@ export const saveLauncherSettings = (
   tradeUrl: string | null
 ) => invoke<AppStatus>('save_launcher_settings', { mode, processNames, launcherUrl, tradeUrl });
 export const openPortal = () => invoke<void>('open_portal');
+export const runGameLauncher = () => invoke<void>('run_game_launcher');
 export const openOfficialPage = () => invoke<void>('open_official_page');
 export const findGameProcesses = () => invoke<string[]>('find_game_processes');
 export const getLlmConfig = () => invoke<LlmConfig>('get_llm_config');

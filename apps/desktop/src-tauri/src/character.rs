@@ -186,12 +186,16 @@ pub fn stats_for(settings: &CharacterSettings, seen: &[Candidate]) -> Option<Cha
     })
 }
 
+/// The typed game folder, or the one the client registered.
+pub fn game_folder(settings: &CharacterSettings) -> Option<PathBuf> {
+    match &settings.game_folder {
+        Some(f) => Some(PathBuf::from(f)),
+        None => installed_folder().map(PathBuf::from),
+    }
+}
+
 pub fn log_path(settings: &CharacterSettings) -> Option<PathBuf> {
-    let folder = match &settings.game_folder {
-        Some(f) => PathBuf::from(f),
-        None => PathBuf::from(installed_folder()?),
-    };
-    Some(folder.join("logs").join("KakaoClient.txt"))
+    Some(game_folder(settings)?.join("logs").join("KakaoClient.txt"))
 }
 
 /// The Kakao client records where it is installed.
