@@ -797,19 +797,6 @@ async fn open_portal(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// Starts the launcher that is installed with the game.
-#[tauri::command]
-fn run_game_launcher(state: State<'_, CharacterState>) -> Result<(), String> {
-    let settings = state.0.lock().unwrap().settings.clone();
-    let exe = character::game_folder(&settings)
-        .ok_or("게임 설치 폴더를 찾지 못했습니다. 내 캐릭터에서 폴더를 입력해 주세요.")?
-        .join("POE2_Launcher.exe");
-    if !exe.is_file() {
-        return Err(format!("런처가 없습니다: {}", exe.display()));
-    }
-    launcher::run_program(&exe)
-}
-
 const SETTINGS_FILE: &str = "launcher_settings.json";
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -1259,7 +1246,6 @@ pub fn run() {
             save_launcher_settings,
             open_official_page,
             open_portal,
-            run_game_launcher,
             open_trade_site,
             copy_trade_checklist,
             find_game_processes,

@@ -11,7 +11,6 @@
     findGameProcesses,
     openOfficialPage,
     openPortal,
-    runGameLauncher,
     saveLauncherSettings,
     getStatus,
     listSamples,
@@ -55,15 +54,6 @@
     launcherMsg = null;
     try {
       await openPortal();
-    } catch (e) {
-      launcherMsg = String(e);
-    }
-  }
-
-  async function runLauncher() {
-    launcherMsg = null;
-    try {
-      await runGameLauncher();
     } catch (e) {
       launcherMsg = String(e);
     }
@@ -165,9 +155,7 @@
 
   <section class="panel">
     <h2>게임 시작</h2>
-    <button onclick={runLauncher}>설치된 런처 실행</button>
-    <button onclick={startGame}>웹에서 게임 시작</button>
-    {#if launcherMsg}<p class="muted">{launcherMsg}</p>{/if}
+    <button onclick={startGame}>게임 시작</button>
     <p class="muted">
       버튼을 누르면 공식 페이지를 열고 게임 시작을 누릅니다. 로그인이 안 되어 있으면 그 창에서 직접
       로그인하세요("로그인 상태 유지"를 켜면 다음부터 버튼 한 번으로 됩니다). 앱은 아이디·비밀번호를

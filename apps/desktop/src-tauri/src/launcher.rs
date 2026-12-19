@@ -58,49 +58,6 @@ pub fn portal_allows(url: &str) -> bool {
         || validate_official_url(url).is_ok()
 }
 
-/// Starts a program the way Explorer would, so Windows can ask for elevation.
-#[cfg(windows)]
-pub fn run_program(path: &std::path::Path) -> Result<(), String> {
-    use std::os::windows::ffi::OsStrExt;
-    #[link(name = "shell32")]
-    extern "system" {
-        fn ShellExecuteW(
-            window: isize,
-            operation: *const u16,
-            file: *const u16,
-            parameters: *const u16,
-            directory: *const u16,
-            show: i32,
-        ) -> isize;
-    }
-    let wide = |s: &std::ffi::OsStr| s.encode_wide().chain([0]).collect::<Vec<u16>>();
-    let file = wide(path.as_os_str());
-    let directory = wide(path.parent().map(|p| p.as_os_str()).unwrap_or_default());
-    let open = wide(std::ffi::OsStr::new("open"));
-    // SAFETY: the strings are NUL-terminated and outlive the call.
-    let code = unsafe {
-        ShellExecuteW(
-            0,
-            open.as_ptr(),
-            file.as_ptr(),
-            std::ptr::null(),
-            directory.as_ptr(),
-            1,
-        )
-    };
-    // Above 32 means it started.
-    if code > 32 {
-        Ok(())
-    } else {
-        Err(format!("실행하지 못했습니다 (코드 {code})."))
-    }
-}
-
-#[cfg(not(windows))]
-pub fn run_program(_path: &std::path::Path) -> Result<(), String> {
-    Err("Windows에서만 지원합니다.".into())
-}
-
 pub fn parse_process_names(input: &str) -> Vec<String> {
     input
         .split([',', '\n', ';'])
