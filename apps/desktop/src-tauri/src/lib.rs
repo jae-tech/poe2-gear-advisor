@@ -736,6 +736,9 @@ async fn open_portal(app: AppHandle) -> Result<(), String> {
         .data_directory(data)
         .on_navigation(|url| {
             let ok = launcher::portal_allows(url.as_str());
+            if ok && url.scheme() == "kakaogamesstarter" {
+                eprintln!("portal: starter link opened");
+            }
             if !ok {
                 eprintln!("portal: blocked {}", url.host_str().unwrap_or(url.scheme()));
             }
@@ -743,6 +746,11 @@ async fn open_portal(app: AppHandle) -> Result<(), String> {
         })
         .on_new_window(|url, _| {
             if launcher::portal_allows(url.as_str()) {
+                eprintln!(
+                    "portal: popup {}{}",
+                    url.host_str().unwrap_or(""),
+                    url.path()
+                );
                 NewWindowResponse::Allow
             } else {
                 eprintln!(
@@ -750,6 +758,12 @@ async fn open_portal(app: AppHandle) -> Result<(), String> {
                     url.host_str().unwrap_or(url.scheme())
                 );
                 NewWindowResponse::Deny
+            }
+        })
+        // Progress reports from the start script.
+        .on_document_title_changed(|_, title| {
+            if let Some(report) = title.strip_prefix("pga:") {
+                eprintln!("portal: {report}");
             }
         })
         .on_page_load(|window, payload| {
@@ -767,6 +781,13 @@ async fn open_portal(app: AppHandle) -> Result<(), String> {
                 .lock()
                 .unwrap()
                 .script_for(url);
+            // Host and path only: the query can carry tokens.
+            eprintln!(
+                "portal: loaded {}{} (press button: {})",
+                url.host_str().unwrap_or(""),
+                url.path(),
+                script.is_some()
+            );
             if let Some(script) = script {
                 let _ = window.eval(&script);
             }

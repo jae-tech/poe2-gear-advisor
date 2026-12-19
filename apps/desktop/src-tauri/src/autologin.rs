@@ -39,11 +39,15 @@ fn start_script() -> String {
   const visible = (e) => e.getClientRects().length > 0;
   const label = (e) => (e.innerText || e.getAttribute('aria-label') || e.querySelector('img')?.alt || '').replace(/\s+/g, '');
   const timer = setInterval(() => {{
-    if (location.hostname !== "{HOME_HOST}" || ++tries > 40) return clearInterval(timer);
+    if (location.hostname !== "{HOME_HOST}" || ++tries > 40) {{
+      document.title = "pga:start button not found";
+      return clearInterval(timer);
+    }}
     const button = [...document.querySelectorAll('a, button, [role=button]')]
       .find((e) => visible(e) && /^(PoE2)?게임시작(하기)?$/i.test(label(e)));
     if (!button) return;
     clearInterval(timer);
+    document.title = "pga:start button pressed";
     button.click();
   }}, 500);
 }})();"#
