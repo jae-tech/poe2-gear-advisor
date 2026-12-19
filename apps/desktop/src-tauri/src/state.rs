@@ -7,7 +7,7 @@ use crate::launcher::DEFAULT_PROCESS_NAMES;
 use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
 
-pub const DEFAULT_HOTKEY: &str = "Alt+D";
+pub const DEFAULT_HOTKEY: &str = "Alt+Q";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -50,12 +50,23 @@ pub struct Inner {
     /// While the overlay is visible, watch the clipboard and refresh on a new item.
     pub auto_refresh: bool,
     /// Last clipboard text seen while the overlay was visible.
-    pub last_clipboard: Option<String>,
+    /// Clipboard sequence number seen last; `None` while not watching.
+    pub last_clipboard_seq: Option<u32>,
     pub process_names: Vec<String>,
     pub launcher_url: Option<String>,
     pub trade_url: Option<String>,
     /// Set by the process monitor while in `Real` mode.
     pub real_game_running: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HotkeyAction {
+    /// Nothing is ready: do not even read the clipboard.
+    Ignore,
+    /// Read the clipboard and show the result.
+    Show,
+    /// The overlay is up: close it.
+    Hide,
 }
 
 pub struct AppState(pub Mutex<Inner>);
@@ -69,7 +80,7 @@ impl AppState {
             overlay_visible: false,
             hotkey_registered: false,
             auto_refresh: true,
-            last_clipboard: None,
+            last_clipboard_seq: None,
             process_names: DEFAULT_PROCESS_NAMES
                 .iter()
                 .map(|s| s.to_string())
@@ -105,10 +116,24 @@ impl Inner {
         }
     }
 
-    /// The hotkey may read the clipboard only when the overlay is ready or
-    /// already showing. Otherwise a press does nothing at all.
-    pub fn hotkey_allowed(&self) -> bool {
-        self.overlay_state() != OverlayState::Disabled
+    pub fn hotkey_action(&self) -> HotkeyAction {
+        match self.overlay_state() {
+            OverlayState::Disabled => HotkeyAction::Ignore,
+            OverlayState::Ready => HotkeyAction::Show,
+            OverlayState::Visible => HotkeyAction::Hide,
+        }
+    }
+
+    /// Whether the clipboard holds a new copy that should be read. Only
+    /// watches while the overlay is ready or showing and auto-show is on.
+    pub fn clipboard_changed(&mut self, seq: u32) -> bool {
+        if !self.auto_refresh || self.overlay_state() == OverlayState::Disabled {
+            self.last_clipboard_seq = None;
+            return false;
+        }
+        self.last_clipboard_seq
+            .replace(seq)
+            .is_some_and(|last| last != seq)
     }
 
     pub fn status(&self) -> AppStatus {
@@ -135,16 +160,51 @@ mod tests {
     }
 
     #[test]
+    fn a_new_copy_is_read_even_while_the_overlay_is_closed() {
+        let mut s = fresh();
+        s.manual_ready = true;
+        // Whatever was on the clipboard before watching started is not shown.
+        assert!(!s.clipboard_changed(7));
+        assert!(!s.clipboard_changed(7));
+        assert!(s.clipboard_changed(8));
+    }
+
+    #[test]
+    fn copies_are_ignored_when_not_ready_or_switched_off() {
+        let mut s = fresh();
+        assert!(!s.clipboard_changed(1));
+        assert!(!s.clipboard_changed(2));
+        s.manual_ready = true;
+        // Becoming ready must not replay an earlier copy.
+        assert!(!s.clipboard_changed(3));
+        s.auto_refresh = false;
+        assert!(!s.clipboard_changed(4));
+        s.auto_refresh = true;
+        assert!(!s.clipboard_changed(5));
+        assert!(s.clipboard_changed(6));
+    }
+
+    #[test]
+    fn hotkey_toggles_the_overlay() {
+        let mut s = fresh();
+        assert_eq!(s.hotkey_action(), HotkeyAction::Ignore);
+        s.manual_ready = true;
+        assert_eq!(s.hotkey_action(), HotkeyAction::Show);
+        s.overlay_visible = true;
+        assert_eq!(s.hotkey_action(), HotkeyAction::Hide);
+    }
+
+    #[test]
     fn disabled_until_game_or_manual_ready() {
         let mut s = fresh();
         assert_eq!(s.overlay_state(), OverlayState::Disabled);
-        assert!(!s.hotkey_allowed());
+        assert_eq!(s.hotkey_action(), HotkeyAction::Ignore);
         s.mock_game_running = true;
         assert_eq!(s.overlay_state(), OverlayState::Ready);
-        assert!(s.hotkey_allowed());
+        assert_ne!(s.hotkey_action(), HotkeyAction::Ignore);
         s.mock_game_running = false;
         s.manual_ready = true;
-        assert!(s.hotkey_allowed());
+        assert_ne!(s.hotkey_action(), HotkeyAction::Ignore);
     }
 
     #[test]

@@ -128,14 +128,14 @@
             checked={status.autoRefresh}
             onchange={(e) => setAutoRefresh(e.currentTarget.checked).then((s) => (status = s))}
           />
-          오버레이가 떠 있는 동안 복사하면 자동 갱신
+          아이템을 복사(Ctrl+C)하면 오버레이 자동 표시
         </label>
         <button onclick={openPage} disabled={!status.launcherUrl}>공식 홈페이지 열기</button>
       </div>
       <p class="muted small">
-        게임을 켜지 않아도 됩니다. 위 두 옵션 중 하나를 켜면 핫키가 동작합니다. 핫키를 누르면
-        클립보드를 읽고, 아이템이 아니면 아무것도 하지 않습니다. 오버레이가 떠 있는 동안에는
-        Ctrl+C로 새 아이템을 복사하면 자동으로 갱신됩니다(키 입력을 대신 보내지는 않습니다).
+        게임을 켜지 않아도 됩니다. 위 두 옵션 중 하나를 켜면 동작합니다. 아이템을 Ctrl+C로 복사하면
+        오버레이가 뜨고, 핫키를 누르면 닫거나 다시 엽니다. 아이템이 아닌 복사는 무시하며 키 입력을
+        감시하거나 대신 보내지 않습니다.
       </p>
     {:else}
       <p class="muted">상태 불러오는 중…</p>

@@ -12,7 +12,7 @@ use poe2_core::{
 use poe2_llm::{LlmConfig, LlmEvent, Provider};
 use poe2_market::{MarketClient, MarketConfig, MarketSummary};
 use serde::Serialize;
-use state::{AppState, AppStatus, GameMode, DEFAULT_HOTKEY};
+use state::{AppState, AppStatus, GameMode, HotkeyAction, DEFAULT_HOTKEY};
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -775,7 +775,6 @@ fn monitor_game(app: AppHandle) {
             s.real_game_running = running;
             if changed && !running {
                 s.overlay_visible = false;
-                s.last_clipboard = None;
             }
             changed
         };
@@ -880,59 +879,59 @@ fn hide_overlay(app: AppHandle, state: State<AppState>) {
     {
         let mut s = state.0.lock().unwrap();
         s.overlay_visible = false;
-        s.last_clipboard = None;
     }
     notify_status(&app);
 }
 
-/// How often the clipboard is checked while the overlay is on screen.
+/// How often the clipboard is checked for a new copy.
 const CLIPBOARD_POLL: std::time::Duration = std::time::Duration::from_millis(400);
 
-/// Refreshes the overlay when the clipboard changes to a new item.
+/// Windows bumps this number on every copy, so a repeat copy of the same item
+/// is noticed without reading the clipboard.
+#[cfg(windows)]
+fn clipboard_sequence() -> u32 {
+    #[link(name = "user32")]
+    extern "system" {
+        fn GetClipboardSequenceNumber() -> u32;
+    }
+    // SAFETY: takes no arguments and only returns a counter.
+    unsafe { GetClipboardSequenceNumber() }
+}
+
+#[cfg(not(windows))]
+fn clipboard_sequence() -> u32 {
+    0
+}
+
+/// Shows the overlay when the player copies an item.
 ///
-/// Runs only while the overlay is visible and auto-refresh is on. It never
-/// sends keys: the player still presses Ctrl+C in the game. Text that is not
-/// an item is remembered as seen and otherwise ignored.
+/// Watches only while the overlay is ready or showing and auto-show is on. It
+/// never sends or listens for keys: the player presses Ctrl+C in the game.
+/// Copied text that is not an item is ignored.
 fn watch_clipboard(app: AppHandle) {
     std::thread::spawn(move || loop {
         std::thread::sleep(CLIPBOARD_POLL);
-        let state = app.state::<AppState>();
+        let seq = clipboard_sequence();
+        if !app
+            .state::<AppState>()
+            .0
+            .lock()
+            .unwrap()
+            .clipboard_changed(seq)
         {
-            let s = state.0.lock().unwrap();
-            if !(s.overlay_visible && s.auto_refresh) {
-                continue;
-            }
-        }
-        let Ok(text) = app.clipboard().read_text() else {
             continue;
-        };
-        {
-            let mut s = state.0.lock().unwrap();
-            if !s.overlay_visible || s.last_clipboard.as_deref() == Some(text.as_str()) {
-                continue;
-            }
-            s.last_clipboard = Some(text.clone());
         }
-        let profile = app.state::<ProfileState>().0.lock().unwrap().clone();
-        if let Ok(assessment) = assess(&text, &profile) {
-            remember_assessment(&app, &assessment);
-            let _ = app.emit_to("overlay", "overlay:result", &assessment);
-        }
+        show_clipboard_item(&app);
     });
 }
 
-/// One hotkey press: at most one clipboard read, then parse, assess, show.
-fn on_hotkey(app: &AppHandle) {
-    let state = app.state::<AppState>();
-    if !state.0.lock().unwrap().hotkey_allowed() {
+/// Reads the clipboard once and shows the overlay if it holds an item.
+fn show_clipboard_item(app: &AppHandle) {
+    let Ok(text) = app.clipboard().read_text() else {
         return;
-    }
-    let text = match app.clipboard().read_text() {
-        Ok(t) => t,
-        Err(_) => return,
     };
-    // Not an item (or empty): do nothing, show nothing.
     let profile = app.state::<ProfileState>().0.lock().unwrap().clone();
+    // Not an item (or empty): do nothing, show nothing.
     let Ok(assessment) = assess(&text, &profile) else {
         return;
     };
@@ -941,12 +940,19 @@ fn on_hotkey(app: &AppHandle) {
         let _ = app.emit_to("overlay", "overlay:result", &assessment);
         // show() without set_focus(): the game keeps keyboard focus.
         let _ = w.show();
-        {
-            let mut s = state.0.lock().unwrap();
-            s.overlay_visible = true;
-            s.last_clipboard = Some(text);
-        }
+        app.state::<AppState>().0.lock().unwrap().overlay_visible = true;
         notify_status(app);
+    }
+}
+
+/// One hotkey press: at most one clipboard read, then parse, assess, show.
+fn on_hotkey(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let action = state.0.lock().unwrap().hotkey_action();
+    match action {
+        HotkeyAction::Ignore => {}
+        HotkeyAction::Hide => hide_overlay(app.clone(), state),
+        HotkeyAction::Show => show_clipboard_item(app),
     }
 }
 

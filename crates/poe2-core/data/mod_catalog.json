@@ -66,6 +66,7 @@
           "+# to maximum Energy Shield"
         ],
         "ko": [
+          "에너지 보호막 최대치 +#",
           "최대 에너지 보호막 +#"
         ]
       },
@@ -762,6 +763,57 @@
       ],
       "tags": [
         "life"
+      ],
+      "polarity": "positive",
+      "referenceMax": null,
+      "sourceRef": "real-ko-item (en wording unverified)"
+    },
+    {
+      "canonicalStatId": "increased_energy_shield",
+      "templates": {
+        "en": [
+          "#% increased Energy Shield"
+        ],
+        "ko": [
+          "에너지 보호막 #% 증가"
+        ]
+      },
+      "applicableSlots": [
+        "body",
+        "helmet",
+        "gloves",
+        "boots",
+        "shield"
+      ],
+      "tags": [
+        "energy_shield",
+        "defence"
+      ],
+      "polarity": "positive",
+      "referenceMax": null,
+      "sourceRef": "real-ko-item (en wording unverified)"
+    },
+    {
+      "canonicalStatId": "physical_thorns",
+      "templates": {
+        "en": [
+          "# to # Physical Thorns damage"
+        ],
+        "ko": [
+          "#~# 물리 가시 피해"
+        ]
+      },
+      "applicableSlots": [
+        "body",
+        "helmet",
+        "gloves",
+        "boots",
+        "belt",
+        "shield"
+      ],
+      "tags": [
+        "damage",
+        "physical"
       ],
       "polarity": "positive",
       "referenceMax": null,
