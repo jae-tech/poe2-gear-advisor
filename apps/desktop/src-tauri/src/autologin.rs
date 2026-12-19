@@ -5,7 +5,7 @@
 
 use tauri::Url;
 
-const HOME_HOST: &str = "poe2.kakaogames.com";
+const HOME_HOST: &str = "pathofexile2.kakaogames.com";
 
 /// What is still allowed to run for the latest press of the start button.
 #[derive(Default)]
@@ -58,7 +58,7 @@ fn start_script() -> String {
 mod tests {
     use super::*;
 
-    const HOME: &str = "https://poe2.kakaogames.com/main";
+    const HOME: &str = "https://pathofexile2.kakaogames.com/main";
 
     fn script(auto: &mut AutoStart, url: &str) -> Option<String> {
         auto.script_for(&url.parse().unwrap())
@@ -69,7 +69,9 @@ mod tests {
         for url in [
             "https://accounts.kakao.com/login",
             "https://logins.daum.net/accounts",
-            "http://poe2.kakaogames.com/main",
+            "http://pathofexile2.kakaogames.com/main",
+            // Landing page: it has no start button and must not use up a press.
+            "https://poe2.kakaogames.com/",
             "https://poe2.kakaogames.com.evil.com/",
         ] {
             assert_eq!(script(&mut AutoStart::armed(), url), None, "{url}");

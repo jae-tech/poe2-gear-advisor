@@ -47,8 +47,8 @@ pub fn validate_official_url(url: &str) -> Result<String, String> {
     }
 }
 
-/// The official page used when the player has not saved another one.
-pub const DEFAULT_PORTAL_URL: &str = "https://poe2.kakaogames.com";
+/// The official page that has the game-start button.
+pub const DEFAULT_PORTAL_URL: &str = "https://pathofexile2.kakaogames.com/main";
 
 /// Where the in-app sign-in window may go: official pages, and the link that
 /// hands over to the Kakao game starter.
