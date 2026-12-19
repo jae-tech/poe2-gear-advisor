@@ -1,10 +1,12 @@
 //! Tauri shell. All parsing and scoring lives in `poe2-core`; this crate owns
 //! windows, the hotkey and the one clipboard read per hotkey press.
 
+mod autologin;
 mod character;
 mod launcher;
 mod state;
 
+use autologin::{AutoStart, Login};
 use character::{Candidate, CharacterSettings, LogReader};
 use poe2_core::compare::BuildProfile;
 use poe2_core::wear::{check_wear, WearCheck};
@@ -19,7 +21,7 @@ use state::{AppState, AppStatus, GameMode, HotkeyAction, DEFAULT_HOTKEY};
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
-use tauri::webview::NewWindowResponse;
+use tauri::webview::{NewWindowResponse, PageLoadEvent};
 use tauri::{
     AppHandle, Emitter, Manager, PhysicalPosition, State, WebviewUrl, WebviewWindowBuilder,
 };
@@ -696,18 +698,52 @@ fn llm_cancel(app: AppHandle) {
 
 const PORTAL: &str = "portal";
 
-/// The official page in an app window. The player signs in and presses the
-/// game-start button there. The app injects nothing and reads nothing from the
-/// page, and the window gets no app permissions (it is not in any capability).
+#[derive(Default)]
+struct PortalState(Mutex<AutoStart>);
+
+/// The one saved login, in the Windows Credential Manager.
+fn login_entry() -> Result<keyring::Entry, String> {
+    keyring::Entry::new("poe2-gear-advisor", "kakao-login").map_err(|e| e.to_string())
+}
+
+fn read_login() -> Option<Login> {
+    let secret = login_entry().ok()?.get_password().ok()?;
+    serde_json::from_str(&secret).ok()
+}
+
+/// The saved account id, never the password.
+#[tauri::command]
+fn saved_login_id() -> Option<String> {
+    read_login().map(|l| l.id)
+}
+
+#[tauri::command]
+fn save_login(id: String, password: String) -> Result<(), String> {
+    let id = id.trim().to_string();
+    if id.is_empty() || password.is_empty() {
+        return Err("아이디와 비밀번호를 모두 입력해 주세요.".into());
+    }
+    let secret = serde_json::to_string(&Login { id, password }).map_err(|e| e.to_string())?;
+    login_entry()?
+        .set_password(&secret)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn delete_login() -> Result<(), String> {
+    match login_entry()?.delete_credential() {
+        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+/// One press: the official page opens in an app window, which signs in with the
+/// saved login and presses the game-start button. The window gets no app
+/// permissions (it is not in any capability).
 ///
 /// Async: creating a window from a sync command deadlocks on Windows.
 #[tauri::command]
-async fn open_portal(app: AppHandle, remember_password: bool) -> Result<(), String> {
-    if let Some(w) = app.get_webview_window(PORTAL) {
-        set_password_autosave(&w, remember_password);
-        let _ = w.unminimize();
-        return w.set_focus().map_err(|e| e.to_string());
-    }
+async fn open_portal(app: AppHandle) -> Result<(), String> {
     let saved = app
         .state::<AppState>()
         .0
@@ -718,13 +754,19 @@ async fn open_portal(app: AppHandle, remember_password: bool) -> Result<(), Stri
     let url =
         launcher::validate_official_url(saved.as_deref().unwrap_or(launcher::DEFAULT_PORTAL_URL))?;
     let url: tauri::Url = url.parse().map_err(|_| "주소 형식이 올바르지 않습니다.")?;
+    *app.state::<PortalState>().0.lock().unwrap() = AutoStart::armed();
+    if let Some(w) = app.get_webview_window(PORTAL) {
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+        return w.navigate(url).map_err(|e| e.to_string());
+    }
     // Its own folder, so sign-in data stays apart from the app's pages.
     let data = app
         .path()
         .app_local_data_dir()
         .map_err(|e| e.to_string())?
         .join(PORTAL);
-    let window = WebviewWindowBuilder::new(&app, PORTAL, WebviewUrl::External(url))
+    WebviewWindowBuilder::new(&app, PORTAL, WebviewUrl::External(url))
         .title("게임 시작")
         .inner_size(1100.0, 800.0)
         .data_directory(data)
@@ -746,40 +788,30 @@ async fn open_portal(app: AppHandle, remember_password: bool) -> Result<(), Stri
                 NewWindowResponse::Deny
             }
         })
-        // The window has no address bar, so the title shows where it is.
         .on_page_load(|window, payload| {
-            if let Some(host) = payload.url().host_str() {
+            let url = payload.url();
+            // The window has no address bar, so the title shows where it is.
+            if let Some(host) = url.host_str() {
                 let _ = window.set_title(&format!("게임 시작 — {host}"));
+            }
+            if payload.event() != PageLoadEvent::Finished {
+                return;
+            }
+            let login = read_login();
+            let script = window
+                .state::<PortalState>()
+                .0
+                .lock()
+                .unwrap()
+                .script_for(url, login.as_ref());
+            if let Some(script) = script {
+                // Never log the script: it may hold the password.
+                let _ = window.eval(&script);
             }
         })
         .build()
         .map_err(|e| e.to_string())?;
-    set_password_autosave(&window, remember_password);
     Ok(())
-}
-
-/// Turns WebView2's own "save password?" prompt on or off. The browser engine
-/// stores the password; this app never sees it.
-fn set_password_autosave(window: &tauri::WebviewWindow, enabled: bool) {
-    #[cfg(windows)]
-    let _ = window.with_webview(move |webview| {
-        use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Settings4;
-        use windows_core::Interface;
-        // SAFETY: COM calls on the webview's own thread, which runs this closure.
-        let result = unsafe {
-            webview
-                .controller()
-                .CoreWebView2()
-                .and_then(|w| w.Settings())
-                .and_then(|s| s.cast::<ICoreWebView2Settings4>())
-                .and_then(|s| s.SetIsPasswordAutosaveEnabled(enabled))
-        };
-        if let Err(e) = result {
-            eprintln!("portal: password setting failed: {e}");
-        }
-    });
-    #[cfg(not(windows))]
-    let _ = (window, enabled);
 }
 
 const SETTINGS_FILE: &str = "launcher_settings.json";
@@ -1188,6 +1220,7 @@ pub fn run() {
         })
         .manage(ProfileState(Mutex::new(BuildProfile::default())))
         .manage(CharacterState::default())
+        .manage(PortalState::default())
         .setup(|app| {
             let handle = app.handle().clone();
             let registered = app
@@ -1230,6 +1263,9 @@ pub fn run() {
             save_launcher_settings,
             open_official_page,
             open_portal,
+            saved_login_id,
+            save_login,
+            delete_login,
             open_trade_site,
             copy_trade_checklist,
             find_game_processes,

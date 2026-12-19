@@ -11,6 +11,9 @@
     findGameProcesses,
     openOfficialPage,
     openPortal,
+    savedLoginId,
+    saveLogin,
+    deleteLogin,
     saveLauncherSettings,
     getStatus,
     listSamples,
@@ -50,17 +53,36 @@
     }
   }
 
-  let rememberPassword = $state(false);
-
-  function setRemember(on: boolean) {
-    rememberPassword = on;
-    localStorage.setItem('portal-remember-password', on ? '1' : '0');
-  }
+  let loginId = $state<string | null>(null);
+  let newId = $state('');
+  let newPassword = $state('');
 
   async function startGame() {
     launcherMsg = null;
     try {
-      await openPortal(rememberPassword);
+      await openPortal();
+    } catch (e) {
+      launcherMsg = String(e);
+    }
+  }
+
+  async function storeLogin() {
+    launcherMsg = null;
+    try {
+      await saveLogin(newId, newPassword);
+      newPassword = '';
+      newId = '';
+      loginId = await savedLoginId();
+    } catch (e) {
+      launcherMsg = String(e);
+    }
+  }
+
+  async function forgetLogin() {
+    launcherMsg = null;
+    try {
+      await deleteLogin();
+      loginId = null;
     } catch (e) {
       launcherMsg = String(e);
     }
@@ -81,7 +103,7 @@
 
 
   onMount(() => {
-    rememberPassword = localStorage.getItem('portal-remember-password') === '1';
+    savedLoginId().then((id) => (loginId = id));
     getStatus().then((s) => {
       status = s;
       syncLauncherForm(s);
@@ -163,19 +185,27 @@
 
   <section class="panel">
     <h2>게임 시작</h2>
-    <button onclick={startGame}>게임 시작 창 열기</button>
-    <label class="remember">
-      <input
-        type="checkbox"
-        checked={rememberPassword}
-        onchange={(e) => setRemember(e.currentTarget.checked)}
-      />
-      비밀번호 저장 제안 받기
-    </label>
+    <button onclick={startGame}>게임 시작</button>
+    {#if loginId}
+      <p>저장된 계정: <strong>{loginId}</strong> <button onclick={forgetLogin}>삭제</button></p>
+    {:else}
+      <form
+        class="login"
+        onsubmit={(e) => {
+          e.preventDefault();
+          storeLogin();
+        }}
+      >
+        <input type="text" placeholder="카카오계정" autocomplete="off" bind:value={newId} />
+        <input type="password" placeholder="비밀번호" autocomplete="off" bind:value={newPassword} />
+        <button type="submit">저장</button>
+      </form>
+    {/if}
     <p class="muted">
-      공식 페이지가 앱 창으로 열립니다. 직접 로그인하고 게임 시작을 누르세요. 앱은 비밀번호·쿠키·페이지
-      내용을 읽지 않습니다. 비밀번호 저장을 켜면 창 안의 브라우저(WebView2)가 저장할지 묻고 이 PC에
-      보관합니다. 공용 PC에서는 켜지 마세요.
+      버튼을 누르면 공식 페이지에서 저장한 계정으로 로그인하고 게임 시작을 누릅니다. 비밀번호는 이 PC의
+      Windows 자격 증명 관리자에만 저장하고 accounts.kakao.com 로그인 화면에만 입력합니다. 추가
+      인증·캡차·지정 PC 확인은 직접 하셔야 합니다. 자동 로그인은 약관 위반으로 계정이 제재될 수
+      있습니다.
     </p>
   </section>
 
@@ -240,7 +270,7 @@
 </main>
 
 <style>
-  .remember { margin-left: 12px; }
+  .login { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
   main { max-width: 760px; margin: 0 auto; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
   .buttons { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
   textarea { width: 100%; background: #101216; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 8px; font-family: Consolas, monospace; }

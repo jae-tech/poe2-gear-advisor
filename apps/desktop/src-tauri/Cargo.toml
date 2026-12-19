@@ -25,6 +25,5 @@ poe2-llm = { version = "0.1.0", path = "../../../crates/poe2-llm" }
 poe2-market = { path = "../../../crates/poe2-market" }
 
 [target.'cfg(windows)'.dependencies]
-# Same versions Tauri already builds with.
-webview2-com = "0.39"
-windows-core = "0.62"
+# Windows Credential Manager, for the saved game login.
+keyring = { version = "3", features = ["windows-native"] }

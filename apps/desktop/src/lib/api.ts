@@ -41,8 +41,11 @@ export const saveLauncherSettings = (
   launcherUrl: string | null,
   tradeUrl: string | null
 ) => invoke<AppStatus>('save_launcher_settings', { mode, processNames, launcherUrl, tradeUrl });
-export const openPortal = (rememberPassword: boolean) =>
-  invoke<void>('open_portal', { rememberPassword });
+export const openPortal = () => invoke<void>('open_portal');
+export const savedLoginId = () => invoke<string | null>('saved_login_id');
+export const saveLogin = (id: string, password: string) =>
+  invoke<void>('save_login', { id, password });
+export const deleteLogin = () => invoke<void>('delete_login');
 export const openOfficialPage = () => invoke<void>('open_official_page');
 export const findGameProcesses = () => invoke<string[]>('find_game_processes');
 export const getLlmConfig = () => invoke<LlmConfig>('get_llm_config');
