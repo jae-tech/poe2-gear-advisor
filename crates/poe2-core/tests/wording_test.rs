@@ -41,7 +41,12 @@ fn slots_and_stats_have_korean_names() {
     );
     for m in &c.mods {
         let label = c.label_ko(&m.canonical_stat_id);
-        assert!(!label.contains(['#', '+', '~', '_']), "{label}");
+        // A text-only line may carry a fixed number, which is part of its name.
+        if poe2_core::catalog::ModDefinition::is_text_only(&m.canonical_stat_id) {
+            assert!(!label.contains('#'), "{label}");
+        } else {
+            assert!(!label.contains(['#', '+', '~', '_']), "{label}");
+        }
     }
 }
 

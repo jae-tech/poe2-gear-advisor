@@ -9,7 +9,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-use crate::catalog::ModCatalog;
+use crate::catalog::{ModCatalog, ModDefinition};
 use crate::model::*;
 
 pub const ENGINE_VERSION: &str = "value-engine-0.1.0";
@@ -261,16 +261,24 @@ impl ItemValueEngine {
             .iter()
             .filter(|m| m.kind != ModKind::Implicit && m.kind != ModKind::Rune)
             .count();
-        let explicit_total = supported.len() + unknown_explicit;
+        // Read, but without a score rule: as blind to the score as an unread line.
+        let text_only = explicit
+            .iter()
+            .filter(|m| {
+                m.canonical_stat_id
+                    .as_deref()
+                    .is_some_and(ModDefinition::is_text_only)
+            })
+            .count();
+        let unscored = unknown_explicit + text_only;
+        let explicit_total = supported.len() + unscored;
         let unknown_ratio = if explicit_total == 0 {
             0.0
         } else {
-            unknown_explicit as f64 / explicit_total as f64
+            unscored as f64 / explicit_total as f64
         };
         if unknown_ratio > 1.0 / 3.0 && item.rarity == Rarity::Rare {
-            blockers.push(format!(
-                "모르는 옵션 많음 ({unknown_explicit}/{explicit_total})"
-            ));
+            blockers.push(format!("기준 없는 옵션 많음 ({unscored}/{explicit_total})"));
         }
 
         if !blockers.is_empty() {
@@ -347,7 +355,8 @@ impl ItemValueEngine {
                     .iter()
                     .any(|a| a.mod_weights.contains_key(*id))
             })
-            .count();
+            .count()
+            + text_only;
         if unweighted > 0 {
             confidence = Confidence::Low;
             reasons.push(format!("기준 없는 옵션 {unweighted}개"));

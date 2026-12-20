@@ -79,3 +79,20 @@ fn a_bow_quiver_is_fully_read() {
     );
     assert!(ItemValueEngine::default().assess(&item).score.is_some());
 }
+
+#[test]
+fn a_line_without_a_score_rule_is_read_but_never_grounds_salvage() {
+    let text = "아이템 종류: 반지\n아이템 희귀도: 희귀\n시험 고리\n자수정 반지\n--------\n아이템 레벨: 40\n--------\n생명력 최대치 +12\n동결될 수 없음\n";
+    let item = parse_item(text).unwrap();
+    assert!(item.unknown_lines.is_empty(), "{:?}", item.unknown_lines);
+    assert!(
+        item.mods.iter().all(|m| m.canonical_stat_id.is_some()),
+        "{:?}",
+        item.mods
+    );
+    let value = ItemValueEngine::default().assess(&item);
+    assert!(
+        value.score.is_none(),
+        "half the item has no score rule: {value:?}"
+    );
+}
