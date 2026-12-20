@@ -59,6 +59,8 @@
     <ul>{#each v.reasons as reason}<li>{reason}</li>{/each}</ul>
   </div>
 
+  {#if item.requiresBow}<div class="muted">활 필요 (석궁과 같이 못 씀)</div>{/if}
+
   {#if equipSlots(item.slot).length}
     <div class="row">
       {#each equipSlots(item.slot) as slot}

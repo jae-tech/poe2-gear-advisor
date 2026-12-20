@@ -687,7 +687,8 @@
           "#% increased Critical Hit Chance"
         ],
         "ko": [
-          "치명타 확률 #% 증가"
+          "치명타 확률 #% 증가",
+          "공격 치명타 명중 확률 #% 증가"
         ]
       },
       "applicableSlots": [
@@ -773,7 +774,8 @@
           "#% increased Critical Damage Bonus"
         ],
         "ko": [
-          "치명타 피해 보너스 #% 증가"
+          "치명타 피해 보너스 #% 증가",
+          "공격 피해의 치명타 피해 보너스 #% 증가"
         ]
       },
       "applicableSlots": [
@@ -1756,6 +1758,29 @@
       ],
       "polarity": "positive",
       "referenceMax": 15,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "increased_accuracy",
+      "templates": {
+        "en": [],
+        "ko": [
+          "일반 정확도 #% 증가",
+          "정확도 #% 증가"
+        ]
+      },
+      "applicableSlots": [
+        "quiver",
+        "ring",
+        "amulet",
+        "helmet",
+        "gloves"
+      ],
+      "tags": [
+        "attack"
+      ],
+      "polarity": "positive",
+      "referenceMax": 30,
       "sourceRef": "manual-heuristic-v0 (not game tier data)"
     }
   ]

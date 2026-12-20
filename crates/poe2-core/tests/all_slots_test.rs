@@ -66,3 +66,16 @@ fn a_weapon_is_not_an_upgrade_over_a_slot_nobody_can_register() {
     let catalog = ItemValueEngine::default().catalog;
     assert!(compare_all_slots(&p, &item, &catalog).is_empty());
 }
+
+#[test]
+fn a_bow_quiver_is_fully_read() {
+    let item = parse_item(include_str!("fixtures/ko/real_extra_quiver_01.txt")).unwrap();
+    assert!(item.requires_bow);
+    assert!(item.unknown_lines.is_empty(), "{:?}", item.unknown_lines);
+    assert!(
+        item.mods.iter().all(|m| m.canonical_stat_id.is_some()),
+        "{:?}",
+        item.mods
+    );
+    assert!(ItemValueEngine::default().assess(&item).score.is_some());
+}
