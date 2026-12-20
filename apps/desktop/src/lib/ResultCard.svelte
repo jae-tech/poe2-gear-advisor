@@ -49,7 +49,7 @@
     </div>
   {/if}
 
-  {#if data.comparisons.some((c) => c.compatible && c.rawDelta.length)}
+  {#if data.comparisons.some((c) => c.compatible && (c.dps || c.rawDelta.length))}
     <details>
       <summary>장비 비교</summary>
       {#each data.comparisons.filter((c) => c.compatible) as c}
@@ -57,6 +57,11 @@
           <strong>{slotLabel(c.slot)}</strong>
           {#if c.score !== null}<span class="muted">점수 {c.score >= 0 ? '+' : ''}{c.score.toFixed(2)}</span>{/if}
           <ul>
+            {#if c.dps}
+              <li class:neg={c.dps.after < c.dps.before}>
+                DPS: {c.dps.before.toFixed(0)} → {c.dps.after.toFixed(0)}
+              </li>
+            {/if}
             {#each c.rawDelta as d}
               <li class:neg={d.delta < 0}>
                 {d.labelKo || d.canonicalStatId}: {d.before} → {d.after} ({d.delta >= 0 ? '+' : ''}{+d.delta.toFixed(1)})

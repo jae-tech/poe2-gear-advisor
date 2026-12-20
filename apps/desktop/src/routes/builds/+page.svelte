@@ -121,7 +121,7 @@
 
   <section class="panel">
     <h2>장착 장비 등록</h2>
-    <p class="muted small">게임에서 Ctrl+C로 복사한 아이템 텍스트를 슬롯에 붙여넣으세요. 무기·화살통·집중구는 점수만 나오고, 아직 등록해서 비교할 수는 없습니다.</p>
+    <p class="muted small">게임에서 Ctrl+C로 복사한 아이템 텍스트를 슬롯에 붙여넣으세요. 무기를 등록하면 같은 종류의 무기를 DPS로 비교합니다. 화살통·집중구는 아직 비교할 수 없습니다.</p>
     {#each SLOTS as [slot, label]}
       <div class="slot">
         <div class="slot-head">

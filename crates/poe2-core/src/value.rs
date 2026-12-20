@@ -594,30 +594,34 @@ fn average_of(item: &Item, names: &[&str]) -> f64 {
         .sum()
 }
 
+/// Damage per second from the numbers the game prints on a weapon.
+pub fn weapon_dps(item: &Item) -> Option<f64> {
+    let damage = average_of(
+        item,
+        &[
+            "물리 피해",
+            "화염 피해",
+            "냉기 피해",
+            "번개 피해",
+            "원소 피해",
+            "카오스 피해",
+            "Physical Damage",
+            "Fire Damage",
+            "Cold Damage",
+            "Lightning Damage",
+            "Elemental Damage",
+            "Chaos Damage",
+        ],
+    );
+    let dps = damage * average_of(item, &["초당 공격 횟수", "Attacks per Second"]);
+    (dps > 0.0).then_some(dps)
+}
+
 /// How good the item's own damage or defence is for its item level, 0..1.
 fn base_ratio(rule: &BaseStat, item: &Item) -> Option<f64> {
     let level = f64::from(item.item_level?);
     let value = match rule.kind {
-        BaseStatKind::Dps => {
-            let damage = average_of(
-                item,
-                &[
-                    "물리 피해",
-                    "화염 피해",
-                    "냉기 피해",
-                    "번개 피해",
-                    "원소 피해",
-                    "카오스 피해",
-                    "Physical Damage",
-                    "Fire Damage",
-                    "Cold Damage",
-                    "Lightning Damage",
-                    "Elemental Damage",
-                    "Chaos Damage",
-                ],
-            );
-            damage * average_of(item, &["초당 공격 횟수", "Attacks per Second"])
-        }
+        BaseStatKind::Dps => weapon_dps(item)?,
         BaseStatKind::Defence => {
             average_of(item, &["방어도", "Armour"])
                 + average_of(item, &["회피", "Evasion Rating", "Evasion"])

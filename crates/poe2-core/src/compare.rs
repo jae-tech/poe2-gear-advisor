@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 
 use crate::catalog::ModCatalog;
 use crate::model::*;
+use crate::value::weapon_dps;
 
 pub const COMPARE_VERSION: &str = "compare-0.1.0";
 
@@ -56,6 +57,9 @@ pub struct TargetWarning {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ComparisonResult {
+    /// Set when both weapons print their damage and attack speed.
+    #[serde(default)]
+    pub dps: Option<DpsChange>,
     /// Equipment slot key that was compared.
     pub slot: String,
     /// False when the candidate cannot go in that slot; other fields are empty.
@@ -77,9 +81,54 @@ pub fn slot_group(key: &str) -> &str {
     key.trim_end_matches(|c: char| c.is_ascii_digit())
 }
 
+/// The one equipment key that takes any kind of weapon.
+pub const WEAPON_SLOT: &str = "weapon";
+
+fn is_weapon(group: &str) -> bool {
+    matches!(
+        group,
+        "bow"
+            | "crossbow"
+            | "mace1"
+            | "mace2"
+            | "quarterstaff"
+            | "spear"
+            | "wand"
+            | "staff"
+            | "sceptre"
+    )
+}
+
+/// Whether an item of `item_slot` can be worn in the equipment key `key`.
+pub fn fits(key: &str, item_slot: &str) -> bool {
+    if key == WEAPON_SLOT {
+        is_weapon(item_slot)
+    } else {
+        slot_group(key) == item_slot
+    }
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DpsChange {
+    pub before: f64,
+    pub after: f64,
+}
+
+/// Stats already counted in a weapon's printed damage and attack speed.
+const IN_DPS: [&str; 6] = [
+    "local_physical_percent",
+    "local_physical_added",
+    "local_fire_added",
+    "local_cold_added",
+    "local_lightning_added",
+    "attack_speed",
+];
+
 /// The name of an equipment key as the player knows it.
 pub fn slot_label_ko(key: &str) -> String {
     let name = match slot_group(key) {
+        "weapon" => "무기",
         "ring" => "반지",
         "amulet" => "목걸이",
         "belt" => "허리띠",
@@ -103,6 +152,7 @@ pub fn candidate_slot_keys(group: &str) -> Vec<String> {
         "amulet" | "belt" | "helmet" | "body" | "gloves" | "boots" | "shield" => {
             vec![group.to_string()]
         }
+        weapon if is_weapon(weapon) => vec![WEAPON_SLOT.to_string()],
         // Nothing can be registered there yet, so there is nothing to beat.
         _ => Vec::new(),
     }
@@ -119,6 +169,8 @@ pub fn compare_all_slots(
     };
     candidate_slot_keys(group)
         .iter()
+        // An unregistered weapon is unknown, not empty: nothing to claim.
+        .filter(|key| key.as_str() != WEAPON_SLOT || profile.equipment.contains_key(WEAPON_SLOT))
         .map(|key| compare_item(profile, key, candidate, catalog))
         .collect()
 }
@@ -159,6 +211,7 @@ pub fn compare_item(
     catalog: &ModCatalog,
 ) -> ComparisonResult {
     let mut result = ComparisonResult {
+        dps: None,
         slot: slot_key.to_string(),
         compatible: true,
         raw_delta: Vec::new(),
@@ -170,8 +223,7 @@ pub fn compare_item(
         engine_version: COMPARE_VERSION.to_string(),
     };
 
-    let group = slot_group(slot_key);
-    if candidate.slot.as_deref() != Some(group) {
+    if !candidate.slot.as_deref().is_some_and(|s| fits(slot_key, s)) {
         result.compatible = false;
         result.unsupported.clear();
         result.reasons.push(format!(
@@ -183,6 +235,15 @@ pub fn compare_item(
     }
 
     let current = profile.equipment.get(slot_key);
+    if slot_key == WEAPON_SLOT && current.is_some_and(|c| c.slot != candidate.slot) {
+        // Skills need their own kind of weapon, so the numbers do not compare.
+        result.compatible = false;
+        result.unsupported.clear();
+        result
+            .reasons
+            .push("지금 낀 무기와 종류가 달라 비교하지 않습니다.".to_string());
+        return result;
+    }
     let before_item = current.map(stat_totals).unwrap_or_default();
     let after_item = stat_totals(candidate);
     if let Some(cur) = current {
@@ -292,6 +353,20 @@ pub fn compare_item(
     }
     if weighted {
         result.score = Some((score * 100.0).round() / 100.0);
+    }
+
+    if slot_key == WEAPON_SLOT {
+        let before = current.and_then(weapon_dps);
+        if let (Some(before), Some(after)) = (before, weapon_dps(candidate)) {
+            result.dps = Some(DpsChange { before, after });
+            result.score = Some(((after - before) / before * 100.0).round() / 100.0);
+            result.unscored = result
+                .raw_delta
+                .iter()
+                .map(|d| d.canonical_stat_id.clone())
+                .filter(|id| !IN_DPS.contains(&id.as_str()))
+                .collect();
+        }
     }
 
     // Deterministic reason lines.

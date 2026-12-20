@@ -1,5 +1,6 @@
 /** The words the screens use for the app's internal values. */
 export const SLOTS: [string, string][] = [
+  ['weapon', '무기'],
   ['ring1', '반지 1'],
   ['ring2', '반지 2'],
   ['amulet', '목걸이'],

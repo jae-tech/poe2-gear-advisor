@@ -506,11 +506,15 @@ fn set_equipment(
     text: String,
 ) -> Result<BuildProfile, String> {
     let item = parse_item(&text).map_err(|e| e.to_string())?;
-    let group = poe2_core::compare::slot_group(&slot);
-    if item.slot.as_deref() != Some(group) {
+    if !item
+        .slot
+        .as_deref()
+        .is_some_and(|s| poe2_core::compare::fits(&slot, s))
+    {
         return Err(format!(
-            "이 아이템({})은 '{slot}' 슬롯에 등록할 수 없습니다.",
-            item.item_class.as_deref().unwrap_or("알 수 없는 종류")
+            "이 아이템({})은 {} 칸에 등록할 수 없습니다.",
+            item.item_class.as_deref().unwrap_or("알 수 없는 종류"),
+            poe2_core::compare::slot_label_ko(&slot)
         ));
     }
     let mut p = profile.0.lock().unwrap();

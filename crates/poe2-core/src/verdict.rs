@@ -15,6 +15,8 @@ pub const VERDICT_VERSION: &str = "verdict-0.1.0";
 /// Minimum compare score (sum of weight × delta / reference value) that
 /// counts as a real upgrade. Heuristic, to be tuned on reviewed samples.
 pub const MIN_UPGRADE_SCORE: f64 = 0.15;
+/// For weapons the score is the relative change in damage per second.
+pub const MIN_DPS_GAIN: f64 = 0.05;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -85,12 +87,25 @@ pub fn decide(item: &Item, value: &ItemValueResult, ctx: &VerdictContext) -> Ver
         .max_by(|a, b| a.1.total_cmp(&b.1));
 
     if let Some((cmp, score)) = best {
-        if score >= MIN_UPGRADE_SCORE {
-            let mut reasons = vec![format!(
-                "지금 낀 {}보다 내 빌드 기준 점수가 {:+.2} 높습니다.",
-                slot_label_ko(&cmp.slot),
-                score
-            )];
+        let needed = if cmp.dps.is_some() {
+            MIN_DPS_GAIN
+        } else {
+            MIN_UPGRADE_SCORE
+        };
+        if score >= needed {
+            let mut reasons = vec![match cmp.dps {
+                Some(d) => format!(
+                    "지금 낀 무기보다 DPS가 {:.0}에서 {:.0}으로 {:.0}% 높습니다.",
+                    d.before,
+                    d.after,
+                    score * 100.0
+                ),
+                None => format!(
+                    "지금 낀 {}보다 내 빌드 기준 점수가 {:+.2} 높습니다.",
+                    slot_label_ko(&cmp.slot),
+                    score
+                ),
+            }];
             if !cmp.unsupported.is_empty() {
                 reasons.push(format!(
                     "인식하지 못한 옵션 {}개는 비교에서 빠졌습니다.",
@@ -147,11 +162,17 @@ pub fn decide(item: &Item, value: &ItemValueResult, ctx: &VerdictContext) -> Ver
 
     let mut reasons = Vec::new();
     if let Some((cmp, s)) = best {
-        reasons.push(format!(
-            "{} 비교 점수 {:+.2}: 교체할 만큼 좋아지지는 않습니다.",
-            slot_label_ko(&cmp.slot),
-            s
-        ));
+        reasons.push(match cmp.dps {
+            Some(d) => format!(
+                "DPS가 {:.0}에서 {:.0}: 지금 낀 무기를 바꿀 만큼 오르지 않습니다.",
+                d.before, d.after
+            ),
+            None => format!(
+                "{} 비교 점수 {:+.2}: 교체할 만큼 좋아지지는 않습니다.",
+                slot_label_ko(&cmp.slot),
+                s
+            ),
+        });
     } else if ctx.comparisons.is_empty() {
         reasons.push("빌드 프로필/장착 장비가 없어 교체 여부는 비교하지 않았습니다.".to_string());
     }

@@ -89,6 +89,8 @@ export interface TargetWarning {
 }
 
 export interface ComparisonResult {
+  /** Set when both weapons print their damage and attack speed. */
+  dps?: { before: number; after: number } | null;
   slot: string;
   compatible: boolean;
   rawDelta: StatDelta[];
