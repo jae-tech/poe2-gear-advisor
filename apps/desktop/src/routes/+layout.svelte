@@ -28,6 +28,7 @@
         // A game that is up ends whatever the start was still saying.
         if (r && !game.running) resetStart();
         game.running = r;
+        game.checked = true;
       });
     check();
     const timer = setInterval(check, 3000);
@@ -48,7 +49,7 @@
         <a href="/settings" aria-current={inSettings ? 'page' : undefined}>설정</a>
       </nav>
       <span class="state" class:on={game.running} role="status">
-        {game.running ? '● 게임 실행 중' : '○ 게임 꺼짐'}
+        {!game.checked ? '게임 확인 중' : game.running ? '● 게임 실행 중' : '○ 게임 꺼짐'}
       </span>
     </div>
     {#if inSettings}

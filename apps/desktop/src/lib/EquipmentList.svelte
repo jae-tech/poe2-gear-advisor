@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { getProfile } from '$lib/api';
   import type { Item } from '$lib/types';
+  import { slotLabel } from '$lib/labels';
 
   let equipment = $state<[string, Item][]>([]);
 
@@ -15,13 +16,13 @@
   {#if equipment.length}
     <ul>
       {#each equipment as [slot, item]}
-        <li><span class="muted small">{slot}</span> {item.name ?? item.baseType}</li>
+        <li><span class="muted small">{slotLabel(slot)}</span> {item.name ?? item.baseType}</li>
       {/each}
     </ul>
   {:else}
     <p class="muted">등록한 장비가 없습니다. 등록하면 새 아이템과 비교합니다.</p>
   {/if}
-  <a href="/builds">장비 등록</a>
+  <a href="/builds">{equipment.length ? '장비 관리' : '장비 등록'}</a>
 </section>
 
 <style>

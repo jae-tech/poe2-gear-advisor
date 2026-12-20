@@ -63,6 +63,9 @@
           aria-current={start.step === i ? 'step' : undefined}
         >
           {label}
+          <span class="status">
+            {#if start.step > i}완료{:else if start.step === i}{start.problem ? '확인 필요' : '진행 중'}{:else}대기{/if}
+          </span>
         </li>
       {/each}
     </ol>
@@ -86,6 +89,7 @@
   .link { background: none; border: none; color: var(--muted); font-size: 12px; text-decoration: underline; }
   ol { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 0; padding: 0; list-style: none; }
   li { border-top: 4px solid var(--line); padding-top: 6px; font-size: 12px; color: var(--muted); }
+  .status { display: block; }
   li.done { border-color: var(--good); color: var(--text); }
   li.now { border-color: var(--accent); color: var(--accent); }
   li.stuck { border-color: var(--warn); color: var(--warn); }

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { listen } from '@tauri-apps/api/event';
   import ResultCard from '$lib/ResultCard.svelte';
   import AiExplain from '$lib/AiExplain.svelte';
@@ -42,9 +42,11 @@
   );
   const freshEntry = $derived(entries.find((e) => keyOf(e) === fresh) ?? null);
 
-  function showFresh() {
+  async function showFresh() {
     open = fresh;
     fresh = null;
+    await tick();
+    document.querySelector<HTMLButtonElement>('.row[aria-expanded="true"]')?.focus();
   }
 
   const time = (at: number) =>
@@ -103,7 +105,8 @@
 
 {#if !entries.length}
   <p class="panel muted">
-    게임에서 아이템에 마우스를 올리고 Ctrl+C를 누르면 여기에 쌓입니다.
+    게임에서 아이템에 마우스를 올리고 Ctrl+C를 누르면 여기에 쌓입니다. 감정 점수는 지금 희귀
+    반지와 목걸이에만 나옵니다.
   </p>
 {:else if !shown.length}
   <p class="panel muted">이 판정의 아이템은 아직 없습니다.</p>
@@ -127,6 +130,9 @@
           <span class="muted small">{a.result.score?.toFixed(1) ?? '점수 없음'}</span>
         </span>
         <span class="muted small when">{time(e.at)}</span>
+        <svg class="chevron" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+          <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" />
+        </svg>
       </button>
       {#if open === e.key}
         <div class="detail">
@@ -164,8 +170,12 @@
   .entry.sell { --tone: var(--accent); }
   .entry.salvage { --tone: var(--bad); }
   .entry.hold { --tone: var(--keep); }
-  .row { width: 100%; display: grid; grid-template-columns: 76px 1fr 56px 84px; gap: 10px; align-items: center; text-align: left; background: none; border: 1px solid transparent; }
-  .verdict { font-weight: 700; color: var(--tone); }
+  .row { width: 100%; display: grid; grid-template-columns: 76px 1fr 56px 84px 14px; gap: 10px; align-items: center; text-align: left; background: none; border: 1px solid transparent; }
+  /* Lifted towards the text colour to stay readable on the tinted row. */
+  .verdict { font-weight: 700; color: color-mix(in srgb, var(--tone) 55%, var(--text)); }
+  .row .muted { color: color-mix(in srgb, var(--muted) 55%, var(--text)); }
+  .chevron { color: var(--muted); }
+  .row[aria-expanded='true'] .chevron { transform: rotate(180deg); }
   .item { display: flex; flex-direction: column; min-width: 0; }
   .name { font-family: var(--display); font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rarity-normal { color: var(--rarity-normal); }

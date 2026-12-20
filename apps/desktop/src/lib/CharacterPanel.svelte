@@ -34,6 +34,10 @@
         gameFolder: form.gameFolder?.trim() || null
       });
       message = '저장했습니다.';
+      // A success note goes away by itself; an error stays.
+      setTimeout(() => {
+        if (message === '저장했습니다.') message = null;
+      }, 4000);
     } catch (e) {
       message = String(e);
     }
@@ -50,7 +54,7 @@
   {#if view && !view.logFound}
     <p class="muted">게임 기록 파일을 찾지 못했습니다. 아래에 게임 설치 폴더를 입력해 주세요.</p>
   {/if}
-  <details>
+  <details open={view ? !view.logFound : false}>
     <summary>바꾸기·능력치</summary>
   <label>
     캐릭터
