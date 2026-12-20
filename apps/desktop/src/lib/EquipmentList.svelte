@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { listen } from '@tauri-apps/api/event';
   import { getProfile } from '$lib/api';
   import type { Item } from '$lib/types';
   import { slotLabel } from '$lib/labels';
@@ -7,7 +8,12 @@
   let equipment = $state<[string, Item][]>([]);
 
   onMount(() => {
-    getProfile().then((p) => (equipment = Object.entries(p.equipment)));
+    const load = () => getProfile().then((p) => (equipment = Object.entries(p.equipment)));
+    load();
+    const un = listen('equipment-changed', load);
+    return () => {
+      un.then((f) => f());
+    };
   });
 </script>
 

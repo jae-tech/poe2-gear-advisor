@@ -45,6 +45,15 @@ pub struct ModDefinition {
     pub source_ref: String,
 }
 
+const TEXT_ONLY: &str = "text:";
+
+impl ModDefinition {
+    /// The line is read and can be compared, but no score rule covers it.
+    pub fn is_text_only(id: &str) -> bool {
+        id.starts_with(TEXT_ONLY)
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ModCatalog {
@@ -61,10 +70,29 @@ pub struct CatalogMatch<'a> {
 }
 
 impl ModCatalog {
-    /// The starter catalog bundled with the crate.
+    /// The starter catalog bundled with the crate, followed by the option lines
+    /// that are only recognised (see [`ModDefinition::is_text_only`]).
     pub fn bundled() -> Self {
-        serde_json::from_str(include_str!("../data/mod_catalog.json"))
-            .expect("bundled mod catalog must be valid JSON")
+        let mut catalog: Self = serde_json::from_str(include_str!("../data/mod_catalog.json"))
+            .expect("bundled mod catalog must be valid JSON");
+        let lines: Vec<String> = serde_json::from_str(include_str!("../data/mod_lines_ko.json"))
+            .expect("bundled option lines must be valid JSON");
+        catalog
+            .mods
+            .extend(lines.into_iter().map(|line| ModDefinition {
+                canonical_stat_id: format!("{TEXT_ONLY}{line}"),
+                templates: LocaleTemplates {
+                    en: Vec::new(),
+                    ko: vec![line],
+                },
+                applicable_slots: Vec::new(),
+                tags: Vec::new(),
+                polarity: Polarity::Positive,
+                reference_max: None,
+                reference_by_slot: Default::default(),
+                source_ref: "text only".to_string(),
+            }));
+        catalog
     }
 
     pub fn get(&self, id: &str) -> Option<&ModDefinition> {

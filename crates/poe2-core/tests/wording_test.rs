@@ -41,7 +41,12 @@ fn slots_and_stats_have_korean_names() {
     );
     for m in &c.mods {
         let label = c.label_ko(&m.canonical_stat_id);
-        assert!(!label.contains(['#', '+', '~', '_']), "{label}");
+        // A text-only line may carry a fixed number, which is part of its name.
+        if poe2_core::catalog::ModDefinition::is_text_only(&m.canonical_stat_id) {
+            assert!(!label.contains('#'), "{label}");
+        } else {
+            assert!(!label.contains(['#', '+', '~', '_']), "{label}");
+        }
     }
 }
 
@@ -50,7 +55,7 @@ fn an_item_that_cannot_be_worn_is_kept_not_swapped() {
     let mut v = verdict(VerdictKind::Equip);
     apply_wear(&mut v, &blocked());
     assert_eq!((v.kind, v.label_ko.as_str()), (VerdictKind::Keep, "보관"));
-    assert!(v.reasons[0].contains("착용할 수 없") && v.reasons[0].contains("힘 40"));
+    assert!(v.reasons[0].contains("착용 불가") && v.reasons[0].contains("힘 40"));
 }
 
 #[test]

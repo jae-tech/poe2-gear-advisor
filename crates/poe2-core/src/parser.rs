@@ -78,6 +78,7 @@ pub fn parse_item_with(text: &str, catalog: &ModCatalog) -> Result<Item, ParseEr
         unknown_lines: Vec::new(),
         identified: true,
         corrupted: false,
+        requires_bow: false,
         raw_text: text.to_string(),
         parser_version: PARSER_VERSION.to_string(),
     };
@@ -247,6 +248,10 @@ fn parse_section(lines: &[&str], item: &mut Item, catalog: &ModCatalog) {
 /// the line was consumed.
 fn parse_meta(line: &str, item: &mut Item, in_req_block: &mut bool) -> bool {
     match line {
+        "활 장착 시에만 장착할 수 있습니다." => {
+            item.requires_bow = true;
+            return true;
+        }
         "Unidentified" | "미확인" => {
             item.identified = false;
             return true;

@@ -101,7 +101,8 @@
         "melee_skill_level": 1,
         "attack_skill_level": 1,
         "projectile_speed": 0.3,
-        "movement_speed": 0.6
+        "movement_speed": 0.6,
+        "increased_accuracy": 0.6
       },
       "baseFit": {
         "ring": {
@@ -136,7 +137,8 @@
         "attack_skill_level": 1,
         "projectile_speed": 0.3,
         "freeze_buildup": 0.4,
-        "movement_speed": 0.6
+        "movement_speed": 0.6,
+        "increased_accuracy": 0.6
       },
       "baseFit": {
         "ring": {

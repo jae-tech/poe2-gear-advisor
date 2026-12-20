@@ -9,7 +9,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-use crate::catalog::ModCatalog;
+use crate::catalog::{ModCatalog, ModDefinition};
 use crate::model::*;
 
 pub const ENGINE_VERSION: &str = "value-engine-0.1.0";
@@ -243,34 +243,42 @@ impl ItemValueEngine {
 
         let mut blockers = Vec::new();
         if item.rarity != Rarity::Rare {
-            blockers.push("희귀(노란색) 아이템만 감정합니다.".to_string());
+            blockers.push("희귀만 점수 냄".to_string());
         }
         if !item.identified {
-            blockers.push("미확인 아이템이라 옵션을 알 수 없습니다.".to_string());
+            blockers.push("미확인 아이템".to_string());
         }
         if !slot_supported {
             blockers.push(format!(
-                "아직 지원하지 않는 장비 유형입니다: {}",
+                "지원 안 하는 종류: {}",
                 item.item_class.as_deref().unwrap_or("알 수 없음")
             ));
         }
         if supported.is_empty() && blockers.is_empty() {
-            blockers.push("인식한 옵션이 없습니다.".to_string());
+            blockers.push("아는 옵션 없음".to_string());
         }
         let unknown_explicit = unknown_mods
             .iter()
             .filter(|m| m.kind != ModKind::Implicit && m.kind != ModKind::Rune)
             .count();
-        let explicit_total = supported.len() + unknown_explicit;
+        // Read, but without a score rule: as blind to the score as an unread line.
+        let text_only = explicit
+            .iter()
+            .filter(|m| {
+                m.canonical_stat_id
+                    .as_deref()
+                    .is_some_and(ModDefinition::is_text_only)
+            })
+            .count();
+        let unscored = unknown_explicit + text_only;
+        let explicit_total = supported.len() + unscored;
         let unknown_ratio = if explicit_total == 0 {
             0.0
         } else {
-            unknown_explicit as f64 / explicit_total as f64
+            unscored as f64 / explicit_total as f64
         };
-        if unknown_ratio > 1.0 / 3.0 {
-            blockers.push(format!(
-                "인식하지 못한 옵션이 많습니다({unknown_explicit}/{explicit_total}). 점수를 생략합니다."
-            ));
+        if unknown_ratio > 1.0 / 3.0 && item.rarity == Rarity::Rare {
+            blockers.push(format!("기준 없는 옵션 많음 ({unscored}/{explicit_total})"));
         }
 
         if !blockers.is_empty() {
@@ -329,14 +337,10 @@ impl ItemValueEngine {
         };
         if self.rules.heuristic && confidence > Confidence::Medium {
             confidence = Confidence::Medium;
-            reasons.push(
-                "감정 규칙이 아직 검증 전 가설 값이라 신뢰도를 '중간'으로 제한합니다.".to_string(),
-            );
+            reasons.push("검증 전 규칙".to_string());
         }
         if unknown_explicit > 0 {
-            reasons.push(format!(
-                "인식하지 못한 옵션 {unknown_explicit}개는 점수에서 빠졌습니다."
-            ));
+            reasons.push(format!("모르는 옵션 {unknown_explicit}개 제외"));
         }
 
         // A stat no build rule weighs would only drag the score down; the
@@ -351,12 +355,11 @@ impl ItemValueEngine {
                     .iter()
                     .any(|a| a.mod_weights.contains_key(*id))
             })
-            .count();
+            .count()
+            + text_only;
         if unweighted > 0 {
             confidence = Confidence::Low;
-            reasons.push(format!(
-                "아직 평가 기준이 없는 옵션 {unweighted}개가 있어 점수가 낮게 나올 수 있습니다."
-            ));
+            reasons.push(format!("기준 없는 옵션 {unweighted}개"));
         }
 
         let score = (best.score * 10.0).round() / 10.0;
@@ -376,14 +379,11 @@ impl ItemValueEngine {
 
         if !self.rules.validated_slots.iter().any(|s| s == slot) {
             confidence = Confidence::Low;
-            reasons.push("이 부위의 점수 기준은 처음 잡은 추정값이라 참고만 하세요.".to_string());
+            reasons.push("추정 기준 (참고용)".to_string());
         }
         reasons.insert(
             0,
-            format!(
-                "가장 잘 맞는 빌드 유형: {} (유효 옵션 {}개)",
-                best.label_ko, best.effective_mod_count
-            ),
+            format!("{} · 유효 {}개", best.label_ko, best.effective_mod_count),
         );
         reasons.extend(synergies.iter().cloned());
         reasons.extend(conflicts.iter().cloned());

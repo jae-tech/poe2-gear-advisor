@@ -70,7 +70,7 @@ fn good_ring_for_other_build_is_sell() {
     let p = profile_with(strong.clone(), Some("caster"));
     let v = verdict_for(&strong, Some(&p));
     assert_eq!(v.kind, VerdictKind::Sell);
-    assert!(v.reasons.iter().any(|r| r.contains("시세는 알 수 없음")));
+    assert!(v.reasons.iter().any(|r| r.contains("시세 확인")));
 }
 
 #[test]
@@ -113,7 +113,7 @@ fn unscored_items_are_held() {
 fn no_profile_still_gives_value_based_verdict() {
     let v = verdict_for(&fixture("en/ring_attack_phys.txt"), None);
     assert_eq!(v.kind, VerdictKind::Sell);
-    assert!(v.reasons.iter().any(|r| r.contains("프로필")));
+    assert!(v.reasons.iter().any(|r| r.contains("비교 안 함")));
 }
 
 #[test]
@@ -144,6 +144,16 @@ fn losing_stats_the_comparison_cannot_score_lowers_equip_confidence() {
         v.reasons
             .iter()
             .any(|r| r.contains("처치한 적 하나당 생명력")),
+        "{:?}",
+        v.reasons
+    );
+}
+
+#[test]
+fn without_a_build_type_nothing_is_said_about_the_players_build() {
+    let v = verdict_for(&fixture("en/ring_life_res_rare.txt"), None);
+    assert!(
+        v.reasons.iter().all(|r| !r.contains("빌드")),
         "{:?}",
         v.reasons
     );

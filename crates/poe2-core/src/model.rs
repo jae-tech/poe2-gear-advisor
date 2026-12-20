@@ -123,6 +123,9 @@ pub struct Item {
     pub identified: bool,
     pub corrupted: bool,
     pub raw_text: String,
+    /// A quiver: it only works while a bow is equipped.
+    #[serde(default)]
+    pub requires_bow: bool,
     pub parser_version: String,
 }
 

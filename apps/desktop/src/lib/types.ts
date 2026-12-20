@@ -16,6 +16,9 @@ export interface Mod {
 
 export interface Item {
   locale: 'en' | 'ko';
+  /** The copied text, as the game wrote it. */
+  rawText: string;
+  requiresBow?: boolean;
   itemClass: string | null;
   rarity: string;
   name: string | null;

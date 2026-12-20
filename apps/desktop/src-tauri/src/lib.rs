@@ -520,6 +520,7 @@ fn set_equipment(
     let mut p = profile.0.lock().unwrap();
     p.equipment.insert(slot, item);
     save_profile_file(&app, &p)?;
+    let _ = app.emit("equipment-changed", ());
     Ok(p.clone())
 }
 
@@ -532,6 +533,7 @@ fn clear_equipment(
     let mut p = profile.0.lock().unwrap();
     p.equipment.remove(&slot);
     save_profile_file(&app, &p)?;
+    let _ = app.emit("equipment-changed", ());
     Ok(p.clone())
 }
 
