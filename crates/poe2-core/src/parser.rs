@@ -145,6 +145,16 @@ fn slot_from_class(class: &str) -> Option<String> {
         "Shields" | "방패" => "shield",
         "Quivers" | "화살통" => "quiver",
         "Sceptres" | "셉터" => "sceptre",
+        "Bows" | "활" => "bow",
+        "Crossbows" | "쇠뇌" => "crossbow",
+        "One Hand Maces" | "한손 철퇴" => "mace1",
+        "Two Hand Maces" | "양손 철퇴" => "mace2",
+        "Quarterstaves" | "육척봉" => "quarterstaff",
+        "Spears" | "창" => "spear",
+        "Staves" | "지팡이" => "staff",
+        "Wands" | "마법봉" => "wand",
+        "Foci" | "집중구" => "focus",
+        "Bucklers" | "버클러" | "거대 방패" | "타지" | "문양 방패" => "shield",
         _ => return None,
     };
     Some(slot.to_string())
@@ -241,8 +251,8 @@ fn parse_meta(line: &str, item: &mut Item, in_req_block: &mut bool) -> bool {
             item.identified = false;
             return true;
         }
-        "Corrupted" | "타락" | "타락함" => {
-            item.corrupted = true;
+        "Corrupted" | "타락" | "타락함" | "분열된 아이템" | "Fractured Item" => {
+            item.corrupted |= line != "분열된 아이템" && line != "Fractured Item";
             return true;
         }
         "Requirements:" | "요구 사항:" | "요구사항:" => {

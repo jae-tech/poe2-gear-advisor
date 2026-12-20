@@ -42,7 +42,7 @@ crates/poe2-core/
   src/catalog.rs              # 옵션 템플릿(#) → canonical stat id
   src/compare.rs              # Build Fit Engine: 후보 vs 장착 장비 (스탯 차이, 목표 미달 경고)
   src/value.rs                # Item Value Engine (빌드·시세와 무관한 자체 감정)
-  data/mod_catalog.json       # 반지·목걸이 우선 옵션 사전
+  data/mod_catalog.json       # 옵션 사전 (장비 전 부위, 수동 작성)
   data/value_rules.json       # 빌드 유형 6종, 시너지/상충 규칙 (가설 값)
   tests/fixtures/{en,ko}/     # 아이템 원문 fixture
   tests/fixtures_test.rs      # 파서·감정 통합 테스트
@@ -66,7 +66,7 @@ cargo run -p poe2-core --example assess -- crates/poe2-core/tests/fixtures/en/ri
 ## 감정 엔진
 
 - 빌드 유형별 0~100점 = 옵션 품질 30% + 유효 옵션 30% + 시너지 25% + 베이스 적합 15% (기획서의 초기 가설).
-- 희귀 아이템, 확인됨, 지원 슬롯(반지·목걸이)일 때만 점수를 냅니다. 인식 못 한 옵션이 1/3을 넘으면 점수를 생략하고 '판단 보류'입니다.
+- 희귀 아이템, 확인됨, 장비(장신구·방어구·무기·화살통·집중구)일 때 점수를 냅니다. 무기와 방어구는 DPS·방어 수치를 아이템 레벨에 견줘 함께 봅니다. 반지·목걸이 외의 부위는 기준이 추정이라 신뢰도가 낮음이고 분해를 권하지 않습니다. 인식 못 한 옵션이 1/3을 넘으면 점수를 생략하고 '판단 보류'입니다.
 - 등급 A≥80, B≥65, C≥45, D. 65점 이상이면 판매/보관 검토, 30점 미만이고 미확인 줄이 없을 때만 상점 처분 후보입니다.
 - 규칙이 검증 전 가설이라 신뢰도는 최대 '중간'으로 제한합니다. 감정 점수는 가격이 아니며 결과에는 항상 `시세 미확인`이 붙습니다.
 

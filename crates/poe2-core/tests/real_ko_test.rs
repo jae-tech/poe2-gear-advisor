@@ -30,7 +30,6 @@ fn real_ko_items_are_fully_read() {
         let (flavour, uncatalogued) = match name.as_str() {
             "real_01.txt" => (2, 3),
             "real_04.txt" => (4, 1),
-            "real_extra_staff_01.txt" => (0, 2),
             _ => (0, 0),
         };
         assert_eq!(

@@ -141,7 +141,9 @@ fn losing_stats_the_comparison_cannot_score_lowers_equip_confidence() {
     assert_eq!(v.kind, VerdictKind::Equip, "{:?}", v.reasons);
     assert_eq!(v.confidence, poe2_core::model::Confidence::Low);
     assert!(
-        v.reasons.iter().any(|r| r.contains("처치한 적 하나당 생명력")),
+        v.reasons
+            .iter()
+            .any(|r| r.contains("처치한 적 하나당 생명력")),
         "{:?}",
         v.reasons
     );

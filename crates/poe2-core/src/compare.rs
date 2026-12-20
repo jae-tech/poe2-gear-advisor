@@ -100,7 +100,11 @@ pub fn slot_label_ko(key: &str) -> String {
 pub fn candidate_slot_keys(group: &str) -> Vec<String> {
     match group {
         "ring" => vec!["ring1".into(), "ring2".into()],
-        other => vec![other.to_string()],
+        "amulet" | "belt" | "helmet" | "body" | "gloves" | "boots" | "shield" => {
+            vec![group.to_string()]
+        }
+        // Nothing can be registered there yet, so there is nothing to beat.
+        _ => Vec::new(),
     }
 }
 

@@ -105,8 +105,8 @@
 
 {#if !entries.length}
   <p class="panel muted">
-    게임에서 아이템에 마우스를 올리고 Ctrl+C를 누르면 여기에 쌓입니다. 감정 점수는 지금 희귀
-    반지와 목걸이에만 나옵니다.
+    게임에서 아이템에 마우스를 올리고 Ctrl+C를 누르면 여기에 쌓입니다. 감정 점수는 희귀 장비에
+    나옵니다.
   </p>
 {:else if !shown.length}
   <p class="panel muted">이 판정의 아이템은 아직 없습니다.</p>

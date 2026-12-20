@@ -39,6 +39,9 @@ pub struct ModDefinition {
     /// Heuristic "very good" value used to estimate roll quality when the
     /// item text carries no roll range. Not a verified tier maximum.
     pub reference_max: Option<f64>,
+    /// Overrides `reference_max` where a slot rolls much bigger numbers.
+    #[serde(default)]
+    pub reference_by_slot: std::collections::BTreeMap<String, f64>,
     pub source_ref: String,
 }
 
@@ -74,7 +77,7 @@ impl ModCatalog {
             return "알 수 없는 옵션".to_string();
         };
         let mut s = template.replace("#%를", "일부를");
-        for mark in ["+#%", "#~#", "#%", "+#", "#"] {
+        for mark in ["+#%", "#~#", "#%", "+#개", "#개", "+#", "#"] {
             s = s.replace(mark, "");
         }
         s.split_whitespace().collect::<Vec<_>>().join(" ")

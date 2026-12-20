@@ -54,6 +54,39 @@ pub struct ComboRule {
     pub reason_ko: String,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum BaseStatKind {
+    /// Weapon damage per second.
+    Dps,
+    /// Armour + evasion + energy shield.
+    Defence,
+}
+
+/// The item's own numbers, compared with `flat + perLevel * itemLevel^power`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BaseStat {
+    pub kind: BaseStatKind,
+    pub flat: f64,
+    pub per_level: f64,
+    pub power: i32,
+}
+
+/// How some slots are scored differently from jewellery.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SlotGroup {
+    pub slots: Vec<String>,
+    /// Empty means every archetype.
+    #[serde(default)]
+    pub archetypes: Vec<String>,
+    #[serde(default)]
+    pub components: Option<ComponentWeights>,
+    #[serde(default)]
+    pub base_stat: Option<BaseStat>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ValueRuleSet {
@@ -61,6 +94,11 @@ pub struct ValueRuleSet {
     pub game_version: String,
     pub league_scope: String,
     pub supported_slots: Vec<String>,
+    /// Slots whose numbers have been looked at; the rest stay low confidence.
+    #[serde(default)]
+    pub validated_slots: Vec<String>,
+    #[serde(default)]
+    pub slot_groups: Vec<SlotGroup>,
     pub components: ComponentWeights,
     /// A modifier counts as effective when its archetype weight is at least this.
     pub effective_threshold: f64,
@@ -242,7 +280,7 @@ impl ItemValueEngine {
                 best_archetype: None,
                 supported_mod_count: supported.len(),
                 effective_mod_count: None,
-                per_mod: self.per_mod(&explicit, None),
+                per_mod: self.per_mod(&explicit, None, item.slot.as_deref()),
                 relevant_archetypes: Vec::new(),
                 synergies: Vec::new(),
                 conflicts: Vec::new(),
@@ -262,6 +300,11 @@ impl ItemValueEngine {
             .rules
             .archetypes
             .iter()
+            .filter(|a| {
+                self.group(slot).map_or(true, |g| {
+                    g.archetypes.is_empty() || g.archetypes.contains(&a.id)
+                })
+            })
             .map(|a| self.score_archetype(a, item, slot, &supported))
             .collect();
         scores.sort_by(|a, b| b.0.score.total_cmp(&a.0.score));
@@ -331,6 +374,10 @@ impl ItemValueEngine {
             SuggestedAction::Hold
         };
 
+        if !self.rules.validated_slots.iter().any(|s| s == slot) {
+            confidence = Confidence::Low;
+            reasons.push("이 부위의 점수 기준은 처음 잡은 추정값이라 참고만 하세요.".to_string());
+        }
         reasons.insert(
             0,
             format!(
@@ -347,7 +394,7 @@ impl ItemValueEngine {
             best_archetype: Some(best.archetype_id.clone()),
             supported_mod_count: supported.len(),
             effective_mod_count: Some(best.effective_mod_count),
-            per_mod: self.per_mod(&explicit, Some(best_arch)),
+            per_mod: self.per_mod(&explicit, Some(best_arch), item.slot.as_deref()),
             relevant_archetypes: relevant,
             synergies,
             conflicts,
@@ -362,6 +409,13 @@ impl ItemValueEngine {
         }
     }
 
+    fn group(&self, slot: &str) -> Option<&SlotGroup> {
+        self.rules
+            .slot_groups
+            .iter()
+            .find(|g| g.slots.iter().any(|s| s == slot))
+    }
+
     fn mod_applies(&self, m: &Mod, slot: Option<&str>) -> bool {
         let Some(id) = &m.canonical_stat_id else {
             return false;
@@ -372,9 +426,11 @@ impl ItemValueEngine {
         slot.is_some_and(|s| def.applicable_slots.iter().any(|x| x == s))
     }
 
-    fn mod_quality(&self, m: &Mod) -> Option<f64> {
+    fn mod_quality(&self, m: &Mod, slot: Option<&str>) -> Option<f64> {
         let def = self.catalog.get(m.canonical_stat_id.as_deref()?)?;
-        let reference = def.reference_max?;
+        let reference = slot
+            .and_then(|s| def.reference_by_slot.get(s).copied())
+            .or(def.reference_max)?;
         if m.values.is_empty() || reference <= 0.0 {
             return None;
         }
@@ -402,7 +458,7 @@ impl ItemValueEngine {
         for m in supported {
             let w = weight(m);
             if w > 0.0 {
-                if let Some(q) = self.mod_quality(m) {
+                if let Some(q) = self.mod_quality(m, Some(slot)) {
                     wsum += w;
                     qsum += w * q;
                 }
@@ -438,14 +494,22 @@ impl ItemValueEngine {
         }
         let synergy = synergy.clamp(0.0, 1.0);
 
-        let base = arch
-            .base_fit
-            .get(slot)
-            .and_then(|m| m.get(&item.base_type))
-            .copied()
-            .unwrap_or(self.rules.default_base_fit);
+        let measured = self
+            .group(slot)
+            .and_then(|g| g.base_stat.as_ref())
+            .and_then(|b| base_ratio(b, item));
+        let base = measured.unwrap_or_else(|| {
+            arch.base_fit
+                .get(slot)
+                .and_then(|m| m.get(&item.base_type))
+                .copied()
+                .unwrap_or(self.rules.default_base_fit)
+        });
 
-        let c = &self.rules.components;
+        let c = self
+            .group(slot)
+            .and_then(|g| g.components.as_ref())
+            .unwrap_or(&self.rules.components);
         let score = 100.0
             * (c.quality * quality + c.effective * effective + c.synergy * synergy + c.base * base);
 
@@ -467,7 +531,12 @@ impl ItemValueEngine {
         )
     }
 
-    fn per_mod(&self, mods: &[&Mod], arch: Option<&Archetype>) -> Vec<PerModAssessment> {
+    fn per_mod(
+        &self,
+        mods: &[&Mod],
+        arch: Option<&Archetype>,
+        slot: Option<&str>,
+    ) -> Vec<PerModAssessment> {
         mods.iter()
             .map(|m| {
                 let supported = m.canonical_stat_id.is_some();
@@ -482,7 +551,7 @@ impl ItemValueEngine {
                     supported,
                     weight,
                     effective: weight >= self.rules.effective_threshold,
-                    quality: self.mod_quality(m),
+                    quality: self.mod_quality(m, slot),
                     tier: m.tier,
                 }
             })
@@ -507,4 +576,55 @@ fn rule_applies(rule: &ComboRule, archetype: &str, ids: &[&str]) -> bool {
         }
     }
     true
+}
+
+/// Every number range in a property such as `23-80` or `1-9, 3-5`, averaged.
+fn average_of(item: &Item, names: &[&str]) -> f64 {
+    item.properties
+        .iter()
+        .filter(|p| names.contains(&p.name.as_str()))
+        .flat_map(|p| p.value.split(','))
+        .filter_map(|range| {
+            let numbers: Vec<f64> = range
+                .split(['-', '~', ' '])
+                .filter_map(|n| n.trim().trim_end_matches('%').parse().ok())
+                .collect();
+            (!numbers.is_empty()).then(|| numbers.iter().sum::<f64>() / numbers.len() as f64)
+        })
+        .sum()
+}
+
+/// How good the item's own damage or defence is for its item level, 0..1.
+fn base_ratio(rule: &BaseStat, item: &Item) -> Option<f64> {
+    let level = f64::from(item.item_level?);
+    let value = match rule.kind {
+        BaseStatKind::Dps => {
+            let damage = average_of(
+                item,
+                &[
+                    "물리 피해",
+                    "화염 피해",
+                    "냉기 피해",
+                    "번개 피해",
+                    "원소 피해",
+                    "카오스 피해",
+                    "Physical Damage",
+                    "Fire Damage",
+                    "Cold Damage",
+                    "Lightning Damage",
+                    "Elemental Damage",
+                    "Chaos Damage",
+                ],
+            );
+            damage * average_of(item, &["초당 공격 횟수", "Attacks per Second"])
+        }
+        BaseStatKind::Defence => {
+            average_of(item, &["방어도", "Armour"])
+                + average_of(item, &["회피", "Evasion Rating", "Evasion"])
+                // Energy shield numbers run much smaller than the other two.
+                + 2.5 * average_of(item, &["에너지 보호막", "Energy Shield"])
+        }
+    };
+    let reference = rule.flat + rule.per_level * level.powi(rule.power);
+    (value > 0.0 && reference > 0.0).then(|| (value / reference).clamp(0.0, 1.0))
 }

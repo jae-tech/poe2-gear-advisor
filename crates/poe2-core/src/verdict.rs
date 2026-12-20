@@ -206,7 +206,7 @@ pub fn decide(item: &Item, value: &ItemValueResult, ctx: &VerdictContext) -> Ver
                 v
             } else {
                 reasons.push(format!(
-                    "감정 {score:.0}점으로 낮지만 인식하지 못했거나 평가 기준이 없는 옵션이 있어 분해를 권하지 않습니다."
+                    "감정 {score:.0}점으로 낮지만 기준이 확실하지 않아 분해를 권하지 않습니다."
                 ));
                 make(VerdictKind::Hold, "보류", None, Confidence::Low, reasons)
             }
