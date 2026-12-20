@@ -1,8 +1,25 @@
 <script lang="ts">
   import type { Assessment } from './types';
-  import { rarityLabel, slotLabel } from './labels';
+  import { equipSlots, rarityLabel, slotLabel } from './labels';
+  import { setEquipment } from './api';
 
   let { data }: { data: Assessment } = $props();
+
+  let note = $state<string | null>(null);
+  // The overlay reuses this card for the next item.
+  $effect(() => {
+    void data;
+    note = null;
+  });
+
+  async function wearIt(slot: string) {
+    try {
+      await setEquipment(slot, data.item.rawText);
+      note = `${slotLabel(slot)} 등록됨 · 다음 복사부터 비교`;
+    } catch (e) {
+      note = String(e);
+    }
+  }
 
   const gradeLabel = { a: 'A', b: 'B', c: 'C', d: 'D' } as const;
   const confLabel = { low: '낮음', medium: '중간', high: '높음' } as const;
@@ -42,10 +59,19 @@
     <ul>{#each v.reasons as reason}<li>{reason}</li>{/each}</ul>
   </div>
 
+  {#if equipSlots(item.slot).length}
+    <div class="row">
+      {#each equipSlots(item.slot) as slot}
+        <button onclick={() => wearIt(slot)}>착용 중 등록: {slotLabel(slot)}</button>
+      {/each}
+      {#if note}<span class="small" role="status">{note}</span>{/if}
+    </div>
+  {/if}
+
   {#if data.wear}
     <div class="wear wear-{data.wear.status}">
       <strong>{wearLabel[data.wear.status]}</strong>
-      {#if data.wear.reasons.length}<span class="small">{data.wear.reasons.join(' · ')}</span>{/if}
+      {#if data.wear.status !== 'ok' && data.wear.reasons.length}<span class="small">{data.wear.reasons.join(' · ')}</span>{/if}
     </div>
   {/if}
 

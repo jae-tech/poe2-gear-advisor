@@ -12,7 +12,17 @@ export const SLOTS: [string, string][] = [
   ['shield', '방패']
 ];
 
-export const slotLabel = (key: string) => SLOTS.find(([k]) => k === key)?.[1] ?? key;
+const weapons = ['bow', 'crossbow', 'mace1', 'mace2', 'quarterstaff', 'spear', 'wand', 'staff', 'sceptre'];
+
+/** Where an item of this kind can be registered as worn. */
+export function equipSlots(itemSlot: string | null): string[] {
+  if (!itemSlot) return [];
+  if (weapons.includes(itemSlot)) return ['weapon'];
+  if (itemSlot === 'ring') return ['ring1', 'ring2'];
+  return SLOTS.some(([k]) => k === itemSlot) ? [itemSlot] : [];
+}
+
+export const slotLabel =(key: string) => SLOTS.find(([k]) => k === key)?.[1] ?? key;
 
 const rarities: Record<string, string> = {
   normal: '일반',

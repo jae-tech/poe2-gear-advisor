@@ -105,7 +105,7 @@ fn empty_slot_compares_to_nothing() {
     );
     assert!(r.compatible);
     assert_eq!(delta(&r, "maximum_life"), 70.0);
-    assert!(r.reasons.iter().any(|x| x.contains("등록된 장비가 없어")));
+    assert!(r.reasons.iter().any(|x| x.contains("비어 있음")));
 }
 
 #[test]

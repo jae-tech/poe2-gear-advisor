@@ -94,27 +94,15 @@ pub fn decide(item: &Item, value: &ItemValueResult, ctx: &VerdictContext) -> Ver
         };
         if score >= needed {
             let mut reasons = vec![match cmp.dps {
-                Some(d) => format!(
-                    "지금 낀 무기보다 DPS가 {:.0}에서 {:.0}으로 {:.0}% 높습니다.",
-                    d.before,
-                    d.after,
-                    score * 100.0
-                ),
-                None => format!(
-                    "지금 낀 {}보다 내 빌드 기준 점수가 {:+.2} 높습니다.",
-                    slot_label_ko(&cmp.slot),
-                    score
-                ),
+                Some(d) => dps_line(d.before, d.after),
+                None => format!("{}보다 {:+.2}", slot_label_ko(&cmp.slot), score),
             }];
             if !cmp.unsupported.is_empty() {
-                reasons.push(format!(
-                    "인식하지 못한 옵션 {}개는 비교에서 빠졌습니다.",
-                    cmp.unsupported.len()
-                ));
+                reasons.push(format!("모르는 옵션 {}개 제외", cmp.unsupported.len()));
             }
             if !cmp.unscored.is_empty() {
                 reasons.push(format!(
-                    "점수에 반영하지 못한 변화가 있습니다: {}",
+                    "점수 제외: {}",
                     cmp.unscored
                         .iter()
                         .map(|id| {
@@ -155,26 +143,22 @@ pub fn decide(item: &Item, value: &ItemValueResult, ctx: &VerdictContext) -> Ver
 
     // 2. Without a score from the Item Value Engine there is no basis.
     let (Some(grade), Some(score)) = (value.grade, value.score) else {
-        let mut reasons = vec!["감정 점수를 낼 수 없어 판단을 보류합니다.".to_string()];
-        reasons.extend(value.reasons.iter().cloned());
+        let reasons = if value.reasons.is_empty() {
+            vec!["점수 없음".to_string()]
+        } else {
+            value.reasons.clone()
+        };
         return make(VerdictKind::Hold, "보류", None, Confidence::Low, reasons);
     };
 
     let mut reasons = Vec::new();
     if let Some((cmp, s)) = best {
         reasons.push(match cmp.dps {
-            Some(d) => format!(
-                "DPS가 {:.0}에서 {:.0}: 지금 낀 무기를 바꿀 만큼 오르지 않습니다.",
-                d.before, d.after
-            ),
-            None => format!(
-                "{} 비교 점수 {:+.2}: 교체할 만큼 좋아지지는 않습니다.",
-                slot_label_ko(&cmp.slot),
-                s
-            ),
+            Some(d) => dps_line(d.before, d.after),
+            None => format!("{}보다 {:+.2} (부족)", slot_label_ko(&cmp.slot), s),
         });
     } else if ctx.comparisons.is_empty() {
-        reasons.push("빌드 프로필/장착 장비가 없어 교체 여부는 비교하지 않았습니다.".to_string());
+        reasons.push("장착 장비 없음 (비교 안 함)".to_string());
     }
 
     let fits_my_build = ctx.profile_archetype.is_some_and(|a| {
@@ -187,33 +171,30 @@ pub fn decide(item: &Item, value: &ItemValueResult, ctx: &VerdictContext) -> Ver
     match grade {
         Grade::A | Grade::B => {
             if fits_my_build {
-                reasons.push(format!(
-                    "감정 {score:.0}점이고 내 빌드 유형과 맞아 부캐·교체용으로 보관할 만합니다."
-                ));
+                reasons.push(format!("{score:.0}점 · 내 빌드용"));
                 make(VerdictKind::Keep, "보관", None, value.confidence, reasons)
             } else {
-                reasons.push(format!(
-                    "감정 {score:.0}점으로 옵션 조합이 좋지만 내 빌드에는 쓰이지 않습니다. 거래소에서 비슷한 매물 시세를 확인해 보세요 (시세는 알 수 없음)."
-                ));
+                let note = if ctx.profile_archetype.is_some() {
+                    "다른 빌드용"
+                } else {
+                    "옵션 좋음"
+                };
+                reasons.push(format!("{score:.0}점 · {note}, 시세 확인"));
                 make(VerdictKind::Sell, "판매", None, value.confidence, reasons)
             }
         }
         Grade::C => {
-            reasons.push(format!(
-                "감정 {score:.0}점으로 애매합니다. 거래소 시세를 보고 정하거나, 급하면 보관하세요."
-            ));
+            reasons.push(format!("{score:.0}점 · 애매, 시세 확인"));
             make(VerdictKind::Hold, "보류", None, value.confidence, reasons)
         }
         Grade::D => {
             if value.unknowns.is_empty() && value.confidence >= Confidence::Medium {
                 let method = salvage_method(item);
                 reasons.push(format!(
-                    "감정 {score:.0}점으로 활용도가 낮습니다. {}",
+                    "{score:.0}점 · 낮음 · {}",
                     match method {
-                        SalvageMethod::SalvageBench =>
-                            "퀄리티나 룬 홈이 있어 회수 작업대에서 재료로 바꿀 수 있습니다.",
-                        SalvageMethod::Disenchant =>
-                            "마법사 상인에게 분해해 조각(희귀 → 리갈 조각)을 얻을 수 있습니다.",
+                        SalvageMethod::SalvageBench => "회수 작업대",
+                        SalvageMethod::Disenchant => "마법사 상인 분해",
                     }
                 ));
                 let mut v = make(
@@ -226,13 +207,19 @@ pub fn decide(item: &Item, value: &ItemValueResult, ctx: &VerdictContext) -> Ver
                 v.salvage_method = Some(method);
                 v
             } else {
-                reasons.push(format!(
-                    "감정 {score:.0}점으로 낮지만 기준이 확실하지 않아 분해를 권하지 않습니다."
-                ));
+                reasons.push(format!("{score:.0}점 · 낮지만 확실치 않음"));
                 make(VerdictKind::Hold, "보류", None, Confidence::Low, reasons)
             }
         }
     }
+}
+
+/// `DPS 54 → 93 (+72%)`
+fn dps_line(before: f64, after: f64) -> String {
+    format!(
+        "DPS {before:.0} → {after:.0} ({:+.0}%)",
+        (after - before) / before * 100.0
+    )
 }
 
 /// A better item that cannot be worn yet is kept for later, not swapped in.
@@ -241,13 +228,9 @@ pub fn apply_wear(verdict: &mut Verdict, wear: &WearCheck) {
     if swap && wear.status == WearStatus::Blocked {
         verdict.kind = VerdictKind::Keep;
         verdict.label_ko = "보관".to_string();
-        verdict.reasons.insert(
-            0,
-            format!(
-                "지금은 착용할 수 없어 보관합니다: {}",
-                wear.reasons.join(" · ")
-            ),
-        );
+        verdict
+            .reasons
+            .insert(0, format!("착용 불가: {}", wear.reasons.join(" · ")));
     }
 }
 

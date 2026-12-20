@@ -53,7 +53,7 @@ pub fn check_wear(req: &Requirements, me: &CharacterStats) -> WearCheck {
             None if key != "level" => {
                 by_client.push(format!("{label} {need}: 게임에 부족 표시 없음"))
             }
-            None => unknown.push(format!("{label} {need}: 현재 값을 몰라 확인 필요")),
+            None => unknown.push(format!("{label} {need}: 확인 필요")),
         }
     }
     let status = if !short.is_empty() {

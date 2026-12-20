@@ -227,7 +227,7 @@ pub fn compare_item(
         result.compatible = false;
         result.unsupported.clear();
         result.reasons.push(format!(
-            "이 아이템({})은 {} 칸에 낄 수 없습니다.",
+            "{}: {} 칸 불가",
             candidate.item_class.as_deref().unwrap_or("알 수 없음"),
             slot_label_ko(slot_key)
         ));
@@ -241,7 +241,7 @@ pub fn compare_item(
         result.unsupported.clear();
         result
             .reasons
-            .push("지금 낀 무기와 종류가 달라 비교하지 않습니다.".to_string());
+            .push("무기 종류 다름 (비교 안 함)".to_string());
         return result;
     }
     let before_item = current.map(stat_totals).unwrap_or_default();
@@ -251,10 +251,9 @@ pub fn compare_item(
             result.unsupported.push(format!("(현재 장비) {l}"));
         }
     } else {
-        result.reasons.push(format!(
-            "{} 칸에 등록된 장비가 없어 빈 칸과 비교합니다.",
-            slot_label_ko(slot_key)
-        ));
+        result
+            .reasons
+            .push(format!("{} 칸 비어 있음", slot_label_ko(slot_key)));
     }
 
     // Per-stat deltas.
@@ -293,13 +292,13 @@ pub fn compare_item(
         let a = totals_after.get(id).copied().unwrap_or(0.0);
         let msg = if a < target && a < b {
             Some(format!(
-                "{}: 등록 장비 합계 {b:.0} → {a:.0}, 목표 {target:.0}에 {:.0} 부족합니다.",
+                "{} {b:.0} → {a:.0} (목표 {target:.0}, {:.0} 부족)",
                 catalog.label_ko(id),
                 target - a
             ))
         } else if a < target && b >= target {
             Some(format!(
-                "{}: 목표 {target:.0} 아래로 내려갑니다 ({a:.0}).",
+                "{} {a:.0} (목표 {target:.0} 미달)",
                 catalog.label_ko(id)
             ))
         } else {
@@ -316,9 +315,7 @@ pub fn compare_item(
         }
     }
     if !result.target_warnings.is_empty() || !profile.thresholds.is_empty() {
-        result.reasons.push(
-            "목표 합계는 등록한 장비만 더한 값이며 캐릭터의 최종 수치가 아닙니다.".to_string(),
-        );
+        result.reasons.push("합계는 등록 장비만".to_string());
     }
 
     result.unscored = result
@@ -372,26 +369,20 @@ pub fn compare_item(
     // Deterministic reason lines.
     let better = result.raw_delta.iter().filter(|d| d.delta > 0.0).count();
     let worse = result.raw_delta.iter().filter(|d| d.delta < 0.0).count();
-    result
-        .reasons
-        .push(format!("변화: 증가 {better}개, 감소 {worse}개."));
+    result.reasons.push(format!("증가 {better} · 감소 {worse}"));
     if let Some(s) = result.score {
         result.reasons.push(if s > 0.0 {
-            "프로필 가중치 기준으로 후보가 더 낫습니다.".to_string()
+            "새 것이 나음".to_string()
         } else if s < 0.0 {
-            "프로필 가중치 기준으로 현재 장비가 더 낫습니다.".to_string()
+            "지금 것이 나음".to_string()
         } else {
-            "프로필 가중치 기준으로 차이가 없습니다.".to_string()
+            "차이 없음".to_string()
         });
     } else {
-        result
-            .reasons
-            .push("가중치를 둔 옵션이 없어 점수를 내지 않았습니다.".to_string());
+        result.reasons.push("가중치 옵션 없음".to_string());
     }
     if !result.target_warnings.is_empty() {
-        result
-            .reasons
-            .push("목표 미달 경고가 있으면 점수보다 먼저 확인하세요.".to_string());
+        result.reasons.push("목표 미달 먼저 확인".to_string());
     }
     result
 }
