@@ -131,7 +131,7 @@
   .mods { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 4px; }
   .mods li { display: flex; justify-content: space-between; gap: 8px; padding: 3px 6px; border-radius: 4px; background: var(--raise); }
   .mods li.ineffective { opacity: 0.6; }
-  .mods li.unsupported { border-left: 3px solid var(--warn); }
+  .mods li.unsupported { background: color-mix(in srgb, var(--warn) 16%, var(--raise)); }
   .meta { color: var(--muted); font-size: 12px; white-space: nowrap; }
   .reasons { color: var(--muted); font-size: 13px; }
   .small { font-size: 12px; }
