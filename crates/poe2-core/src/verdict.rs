@@ -5,15 +5,18 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::compare::ComparisonResult;
+use crate::compare::{slot_label_ko, ComparisonResult};
 use crate::model::{Confidence, Item};
 use crate::value::{Grade, ItemValueResult};
+use crate::wear::{WearCheck, WearStatus};
 
 pub const VERDICT_VERSION: &str = "verdict-0.1.0";
 
 /// Minimum compare score (sum of weight × delta / reference value) that
 /// counts as a real upgrade. Heuristic, to be tuned on reviewed samples.
 pub const MIN_UPGRADE_SCORE: f64 = 0.15;
+/// For weapons the score is the relative change in damage per second.
+pub const MIN_DPS_GAIN: f64 = 0.05;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -84,11 +87,25 @@ pub fn decide(item: &Item, value: &ItemValueResult, ctx: &VerdictContext) -> Ver
         .max_by(|a, b| a.1.total_cmp(&b.1));
 
     if let Some((cmp, score)) = best {
-        if score >= MIN_UPGRADE_SCORE {
-            let mut reasons = vec![format!(
-                "'{}' 슬롯의 현재 장비보다 프로필 기준 점수가 {:+.2} 높습니다.",
-                cmp.slot, score
-            )];
+        let needed = if cmp.dps.is_some() {
+            MIN_DPS_GAIN
+        } else {
+            MIN_UPGRADE_SCORE
+        };
+        if score >= needed {
+            let mut reasons = vec![match cmp.dps {
+                Some(d) => format!(
+                    "지금 낀 무기보다 DPS가 {:.0}에서 {:.0}으로 {:.0}% 높습니다.",
+                    d.before,
+                    d.after,
+                    score * 100.0
+                ),
+                None => format!(
+                    "지금 낀 {}보다 내 빌드 기준 점수가 {:+.2} 높습니다.",
+                    slot_label_ko(&cmp.slot),
+                    score
+                ),
+            }];
             if !cmp.unsupported.is_empty() {
                 reasons.push(format!(
                     "인식하지 못한 옵션 {}개는 비교에서 빠졌습니다.",
@@ -98,7 +115,16 @@ pub fn decide(item: &Item, value: &ItemValueResult, ctx: &VerdictContext) -> Ver
             if !cmp.unscored.is_empty() {
                 reasons.push(format!(
                     "점수에 반영하지 못한 변화가 있습니다: {}",
-                    cmp.unscored.join(", ")
+                    cmp.unscored
+                        .iter()
+                        .map(|id| {
+                            cmp.raw_delta
+                                .iter()
+                                .find(|d| &d.canonical_stat_id == id)
+                                .map_or(id.as_str(), |d| d.label_ko.as_str())
+                        })
+                        .collect::<Vec<_>>()
+                        .join(", ")
                 ));
             }
             return if cmp.target_warnings.is_empty() {
@@ -118,7 +144,7 @@ pub fn decide(item: &Item, value: &ItemValueResult, ctx: &VerdictContext) -> Ver
                 reasons.extend(cmp.target_warnings.iter().map(|w| w.message.clone()));
                 make(
                     VerdictKind::EquipCaution,
-                    "교체 검토 (목표 미달 주의)",
+                    "교체 주의",
                     Some(cmp.slot.clone()),
                     Confidence::Low,
                     reasons,
@@ -131,21 +157,22 @@ pub fn decide(item: &Item, value: &ItemValueResult, ctx: &VerdictContext) -> Ver
     let (Some(grade), Some(score)) = (value.grade, value.score) else {
         let mut reasons = vec!["감정 점수를 낼 수 없어 판단을 보류합니다.".to_string()];
         reasons.extend(value.reasons.iter().cloned());
-        return make(
-            VerdictKind::Hold,
-            "판단 보류",
-            None,
-            Confidence::Low,
-            reasons,
-        );
+        return make(VerdictKind::Hold, "보류", None, Confidence::Low, reasons);
     };
 
     let mut reasons = Vec::new();
     if let Some((cmp, s)) = best {
-        reasons.push(format!(
-            "'{}' 슬롯 비교 점수 {:+.2}: 교체할 만큼 좋아지지는 않습니다.",
-            cmp.slot, s
-        ));
+        reasons.push(match cmp.dps {
+            Some(d) => format!(
+                "DPS가 {:.0}에서 {:.0}: 지금 낀 무기를 바꿀 만큼 오르지 않습니다.",
+                d.before, d.after
+            ),
+            None => format!(
+                "{} 비교 점수 {:+.2}: 교체할 만큼 좋아지지는 않습니다.",
+                slot_label_ko(&cmp.slot),
+                s
+            ),
+        });
     } else if ctx.comparisons.is_empty() {
         reasons.push("빌드 프로필/장착 장비가 없어 교체 여부는 비교하지 않았습니다.".to_string());
     }
@@ -168,26 +195,14 @@ pub fn decide(item: &Item, value: &ItemValueResult, ctx: &VerdictContext) -> Ver
                 reasons.push(format!(
                     "감정 {score:.0}점으로 옵션 조합이 좋지만 내 빌드에는 쓰이지 않습니다. 거래소에서 비슷한 매물 시세를 확인해 보세요 (시세는 알 수 없음)."
                 ));
-                make(
-                    VerdictKind::Sell,
-                    "판매 (거래소 확인)",
-                    None,
-                    value.confidence,
-                    reasons,
-                )
+                make(VerdictKind::Sell, "판매", None, value.confidence, reasons)
             }
         }
         Grade::C => {
             reasons.push(format!(
                 "감정 {score:.0}점으로 애매합니다. 거래소 시세를 보고 정하거나, 급하면 보관하세요."
             ));
-            make(
-                VerdictKind::Hold,
-                "판단 보류",
-                None,
-                value.confidence,
-                reasons,
-            )
+            make(VerdictKind::Hold, "보류", None, value.confidence, reasons)
         }
         Grade::D => {
             if value.unknowns.is_empty() && value.confidence >= Confidence::Medium {
@@ -203,7 +218,7 @@ pub fn decide(item: &Item, value: &ItemValueResult, ctx: &VerdictContext) -> Ver
                 ));
                 let mut v = make(
                     VerdictKind::Salvage,
-                    "갈기",
+                    "분해",
                     None,
                     value.confidence,
                     reasons,
@@ -212,17 +227,27 @@ pub fn decide(item: &Item, value: &ItemValueResult, ctx: &VerdictContext) -> Ver
                 v
             } else {
                 reasons.push(format!(
-                    "감정 {score:.0}점으로 낮지만 인식하지 못했거나 평가 기준이 없는 옵션이 있어 갈기를 권하지 않습니다."
+                    "감정 {score:.0}점으로 낮지만 기준이 확실하지 않아 분해를 권하지 않습니다."
                 ));
-                make(
-                    VerdictKind::Hold,
-                    "판단 보류",
-                    None,
-                    Confidence::Low,
-                    reasons,
-                )
+                make(VerdictKind::Hold, "보류", None, Confidence::Low, reasons)
             }
         }
+    }
+}
+
+/// A better item that cannot be worn yet is kept for later, not swapped in.
+pub fn apply_wear(verdict: &mut Verdict, wear: &WearCheck) {
+    let swap = matches!(verdict.kind, VerdictKind::Equip | VerdictKind::EquipCaution);
+    if swap && wear.status == WearStatus::Blocked {
+        verdict.kind = VerdictKind::Keep;
+        verdict.label_ko = "보관".to_string();
+        verdict.reasons.insert(
+            0,
+            format!(
+                "지금은 착용할 수 없어 보관합니다: {}",
+                wear.reasons.join(" · ")
+            ),
+        );
     }
 }
 

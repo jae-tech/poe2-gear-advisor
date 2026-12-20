@@ -59,7 +59,7 @@ fn upgrade_that_breaks_a_target_is_caution() {
     p.thresholds.insert("fire_resistance".into(), 95.0);
     let v = verdict_for(&fixture("en/ring_advanced_copy.txt"), Some(&p));
     assert_eq!(v.kind, VerdictKind::EquipCaution);
-    assert!(v.reasons.iter().any(|r| r.contains("fire_resistance")));
+    assert!(v.reasons.iter().any(|r| r.contains("화염 저항")));
 }
 
 #[test]
@@ -141,7 +141,9 @@ fn losing_stats_the_comparison_cannot_score_lowers_equip_confidence() {
     assert_eq!(v.kind, VerdictKind::Equip, "{:?}", v.reasons);
     assert_eq!(v.confidence, poe2_core::model::Confidence::Low);
     assert!(
-        v.reasons.iter().any(|r| r.contains("life_on_kill")),
+        v.reasons
+            .iter()
+            .any(|r| r.contains("처치한 적 하나당 생명력")),
         "{:?}",
         v.reasons
     );

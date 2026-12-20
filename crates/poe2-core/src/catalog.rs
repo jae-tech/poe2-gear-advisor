@@ -39,6 +39,9 @@ pub struct ModDefinition {
     /// Heuristic "very good" value used to estimate roll quality when the
     /// item text carries no roll range. Not a verified tier maximum.
     pub reference_max: Option<f64>,
+    /// Overrides `reference_max` where a slot rolls much bigger numbers.
+    #[serde(default)]
+    pub reference_by_slot: std::collections::BTreeMap<String, f64>,
     pub source_ref: String,
 }
 
@@ -66,6 +69,18 @@ impl ModCatalog {
 
     pub fn get(&self, id: &str) -> Option<&ModDefinition> {
         self.mods.iter().find(|m| m.canonical_stat_id == id)
+    }
+
+    /// The stat's Korean name without the number placeholders.
+    pub fn label_ko(&self, id: &str) -> String {
+        let Some(template) = self.get(id).and_then(|m| m.templates.ko.first()) else {
+            return "알 수 없는 옵션".to_string();
+        };
+        let mut s = template.replace("#%를", "일부를");
+        for mark in ["+#%", "#~#", "#%", "+#개", "#개", "+#", "#"] {
+            s = s.replace(mark, "");
+        }
+        s.split_whitespace().collect::<Vec<_>>().join(" ")
     }
 
     /// Finds the first template that matches `line` exactly. Tries the given

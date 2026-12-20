@@ -1,22 +1,36 @@
 //! Tauri shell. All parsing and scoring lives in `poe2-core`; this crate owns
 //! windows, the hotkey and the one clipboard read per hotkey press.
 
+mod autologin;
+mod character;
+mod history;
 mod launcher;
+mod portal_watch;
 mod state;
 
+use autologin::AutoStart;
+use character::{Candidate, CharacterSettings, LogReader};
 use poe2_core::compare::BuildProfile;
+use poe2_core::verdict::apply_wear;
+use poe2_core::wear::{check_wear, WearCheck};
 use poe2_core::{
     compare_all_slots, decide, parse_item, ComparisonResult, Item, ItemValueEngine,
     ItemValueResult, Verdict, VerdictContext,
 };
 use poe2_llm::{LlmConfig, LlmEvent, Provider};
 use poe2_market::{MarketClient, MarketConfig, MarketSummary};
+use portal_watch::{needs_player, Step, Watch};
 use serde::Serialize;
 use state::{AppState, AppStatus, GameMode, HotkeyAction, DEFAULT_HOTKEY};
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
-use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, State};
+use std::time::Instant;
+use tauri::webview::{NewWindowResponse, PageLoadEvent};
+use tauri::{
+    AppHandle, Emitter, Manager, PhysicalPosition, State, WebviewUrl, WebviewWindowBuilder,
+    WindowEvent,
+};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 use tauri_plugin_opener::OpenerExt;
@@ -29,12 +43,16 @@ struct MarketState {
     busy: AtomicBool,
 }
 
-#[derive(Serialize, Clone)]
+#[derive(Serialize, serde::Deserialize, Clone)]
 struct Assessment {
     item: Item,
     result: ItemValueResult,
     comparisons: Vec<ComparisonResult>,
     verdict: Verdict,
+    /// Only when the player has chosen their character.
+    wear: Option<WearCheck>,
+    /// Who it was judged for, so an old verdict can be told from a new one.
+    basis: Option<String>,
 }
 
 /// Optional local-LLM explanation state. The config is saved to disk; the
@@ -81,6 +99,70 @@ fn cancel_llm(app: &AppHandle) {
 fn remember_assessment(app: &AppHandle, assessment: &Assessment) {
     cancel_llm(app);
     *app.state::<LlmState>().last.lock().unwrap() = Some(assessment.clone());
+    record_history(app, assessment);
+}
+
+const HISTORY_FILE: &str = "history.json";
+
+#[derive(Default)]
+struct HistoryState(Mutex<Vec<history::Entry>>);
+
+fn history_path(app: &AppHandle) -> Option<std::path::PathBuf> {
+    app.path()
+        .app_config_dir()
+        .ok()
+        .map(|d| d.join(HISTORY_FILE))
+}
+
+/// A history that cannot be written still works until the app closes.
+fn save_history(app: &AppHandle, entries: &[history::Entry]) {
+    let Some(path) = history_path(app) else {
+        return;
+    };
+    let written = serde_json::to_string(entries)
+        .map_err(|e| e.to_string())
+        .and_then(|text| {
+            if let Some(dir) = path.parent() {
+                std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+            }
+            std::fs::write(&path, text).map_err(|e| e.to_string())
+        });
+    if let Err(e) = written {
+        eprintln!("history: not saved: {e}");
+    }
+    let _ = app.emit("history-changed", ());
+}
+
+fn record_history(app: &AppHandle, assessment: &Assessment) {
+    let Ok(value) = serde_json::to_value(assessment) else {
+        return;
+    };
+    let at = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    let state = app.state::<HistoryState>();
+    let mut entries = state.0.lock().unwrap();
+    history::add(&mut entries, at, value);
+    save_history(app, &entries);
+}
+
+/// What the price lookup and the explanation work on after a restart.
+fn newest_assessment(entries: &[history::Entry]) -> Option<Assessment> {
+    entries
+        .first()
+        .and_then(|e| serde_json::from_value(e.assessment.clone()).ok())
+}
+
+#[tauri::command]
+fn get_history(state: State<HistoryState>) -> Vec<history::Entry> {
+    state.0.lock().unwrap().clone()
+}
+
+#[tauri::command]
+fn clear_history(app: AppHandle, state: State<HistoryState>) {
+    let mut entries = state.0.lock().unwrap();
+    entries.clear();
+    save_history(&app, &entries);
 }
 
 /// The player's build profile and registered equipment (saved to disk).
@@ -141,7 +223,7 @@ const SAMPLES: &[(&str, &str, &str)] = &[
     ),
     (
         "ring_unknown",
-        "미인식 옵션 반지 (판단 보류)",
+        "미인식 옵션 반지 (보류)",
         include_str!("../../../../crates/poe2-core/tests/fixtures/en/ring_unknown_mods.txt"),
     ),
 ];
@@ -169,6 +251,8 @@ fn assess(text: &str, profile: &BuildProfile) -> Result<Assessment, String> {
         result,
         comparisons,
         verdict,
+        wear: None,
+        basis: None,
     })
 }
 
@@ -183,9 +267,134 @@ fn assess_text(
     profile: State<ProfileState>,
 ) -> Result<Assessment, String> {
     let p = profile.0.lock().unwrap().clone();
-    let a = assess(&text, &p)?;
+    let a = with_wear(&app, assess(&text, &p)?);
     remember_assessment(&app, &a);
     Ok(a)
+}
+
+const CHARACTER_FILE: &str = "character.json";
+/// How often the game log is checked for new level-ups.
+const LOG_POLL: std::time::Duration = std::time::Duration::from_secs(5);
+
+#[derive(Default)]
+struct CharacterState(Mutex<Character>);
+
+#[derive(Default)]
+struct Character {
+    settings: CharacterSettings,
+    candidates: Vec<Candidate>,
+    log_found: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CharacterView {
+    settings: CharacterSettings,
+    candidates: Vec<Candidate>,
+    log_found: bool,
+    /// The character used for wearability (chosen or automatic).
+    current: Option<Candidate>,
+}
+
+fn character_view(c: &Character) -> CharacterView {
+    CharacterView {
+        settings: c.settings.clone(),
+        candidates: c.candidates.clone(),
+        log_found: c.log_found,
+        current: character::current(&c.settings, &c.candidates).cloned(),
+    }
+}
+
+fn character_path(app: &AppHandle) -> Option<std::path::PathBuf> {
+    app.path()
+        .app_config_dir()
+        .ok()
+        .map(|d| d.join(CHARACTER_FILE))
+}
+
+fn load_character_file(app: &AppHandle) {
+    let settings = character_path(app)
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default();
+    app.state::<CharacterState>().0.lock().unwrap().settings = settings;
+}
+
+/// Follows the game log. Only names, classes and levels are kept.
+fn watch_game_log(app: AppHandle) {
+    std::thread::spawn(move || {
+        let mut reader: Option<(std::path::PathBuf, LogReader)> = None;
+        loop {
+            let settings = app
+                .state::<CharacterState>()
+                .0
+                .lock()
+                .unwrap()
+                .settings
+                .clone();
+            let path = character::log_path(&settings);
+            if reader.as_ref().map(|(p, _)| p) != path.as_ref() {
+                reader = path.map(|p| (p.clone(), LogReader::new(p)));
+            }
+            // The file is read without holding the lock: the first read is large.
+            let (found, candidates) = match &mut reader {
+                Some((_, r)) => (r.poll().is_ok(), r.candidates()),
+                None => (false, Vec::new()),
+            };
+            let changed = {
+                let state = app.state::<CharacterState>();
+                let mut c = state.0.lock().unwrap();
+                let changed = c.log_found != found || c.candidates != candidates;
+                c.log_found = found;
+                c.candidates = candidates;
+                changed
+            };
+            if changed {
+                let _ = app.emit("character-changed", ());
+            }
+            std::thread::sleep(LOG_POLL);
+        }
+    });
+}
+
+fn with_wear(app: &AppHandle, mut assessment: Assessment) -> Assessment {
+    let (me, basis) = {
+        let state = app.state::<CharacterState>();
+        let c = state.0.lock().unwrap();
+        (
+            character::stats_for(&c.settings, &c.candidates),
+            character::current(&c.settings, &c.candidates)
+                .map(|me| format!("{}레벨 {} 기준", me.level, me.class)),
+        )
+    };
+    assessment.wear = me.map(|me| check_wear(&assessment.item.requirements, &me));
+    if let Some(wear) = &assessment.wear {
+        apply_wear(&mut assessment.verdict, wear);
+    }
+    assessment.basis = basis;
+    assessment
+}
+
+#[tauri::command]
+fn get_character(state: State<'_, CharacterState>) -> CharacterView {
+    character_view(&state.0.lock().unwrap())
+}
+
+#[tauri::command]
+fn save_character(app: AppHandle, settings: CharacterSettings) -> Result<CharacterView, String> {
+    let path = character_path(&app).ok_or("설정 폴더를 찾을 수 없습니다")?;
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    let json = serde_json::to_string_pretty(&settings).map_err(|e| e.to_string())?;
+    std::fs::write(path, json).map_err(|e| e.to_string())?;
+    let state = app.state::<CharacterState>();
+    let mut c = state.0.lock().unwrap();
+    c.settings = settings;
+    let view = character_view(&c);
+    drop(c);
+    let _ = app.emit("character-changed", ());
+    Ok(view)
 }
 
 const PROFILE_FILE: &str = "build_profile.json";
@@ -297,11 +506,15 @@ fn set_equipment(
     text: String,
 ) -> Result<BuildProfile, String> {
     let item = parse_item(&text).map_err(|e| e.to_string())?;
-    let group = poe2_core::compare::slot_group(&slot);
-    if item.slot.as_deref() != Some(group) {
+    if !item
+        .slot
+        .as_deref()
+        .is_some_and(|s| poe2_core::compare::fits(&slot, s))
+    {
         return Err(format!(
-            "이 아이템({})은 '{slot}' 슬롯에 등록할 수 없습니다.",
-            item.item_class.as_deref().unwrap_or("알 수 없는 종류")
+            "이 아이템({})은 {} 칸에 등록할 수 없습니다.",
+            item.item_class.as_deref().unwrap_or("알 수 없는 종류"),
+            poe2_core::compare::slot_label_ko(&slot)
         ));
     }
     let mut p = profile.0.lock().unwrap();
@@ -571,6 +784,283 @@ fn llm_cancel(app: AppHandle) {
     cancel_llm(&app);
 }
 
+const PORTAL: &str = "portal";
+
+#[derive(Default)]
+struct PortalState(Mutex<AutoStart>);
+
+/// The start that is in progress, if any.
+#[derive(Default)]
+struct PortalWatch(Mutex<Option<Watch>>);
+
+/// Tells the main screen how far the start got.
+fn portal_status(app: &AppHandle, status: &str) {
+    let _ = app.emit("portal-status", status);
+}
+
+#[tauri::command]
+fn game_process_running(state: State<AppState>) -> bool {
+    let mut wanted = state.0.lock().unwrap().process_names.clone();
+    wanted.extend(
+        launcher::DEFAULT_PROCESS_NAMES
+            .iter()
+            .map(|n| n.to_string()),
+    );
+    let names = running_process_names();
+    launcher::any_running(names.iter().map(String::as_str), &wanted)
+}
+
+/// Shows a hidden start window because the player is needed there.
+fn reveal(app: &AppHandle, label: &str) {
+    let window = app
+        .get_webview_window(label)
+        .or_else(|| app.get_webview_window(PORTAL));
+    if let Some(w) = window {
+        let _ = w.show();
+        let _ = w.unminimize();
+        // The official pages are not responsive: use the whole screen.
+        if w.label() == PORTAL {
+            let _ = w.maximize();
+        }
+        let _ = w.set_focus();
+    }
+}
+
+#[tauri::command]
+fn show_portal(app: AppHandle) {
+    let label = app
+        .state::<PortalWatch>()
+        .0
+        .lock()
+        .unwrap()
+        .as_ref()
+        .map(|w| w.label.clone());
+    reveal(&app, label.as_deref().unwrap_or(PORTAL));
+}
+
+/// Stops a start that has not opened the starter yet.
+#[tauri::command]
+fn cancel_start(app: AppHandle) {
+    *app.state::<PortalWatch>().0.lock().unwrap() = None;
+    *app.state::<PortalState>().0.lock().unwrap() = AutoStart::default();
+    // Leaving the page also stops the script that is still looking for buttons.
+    if let Some(w) = app.get_webview_window(PORTAL) {
+        let _ = w.navigate("about:blank".parse().expect("a fixed address"));
+    }
+    put_away_portal(&app);
+    portal_status(&app, "cancelled");
+}
+
+/// The main window only hides, keeping the sign-in; popups are done with.
+fn put_away_portal(app: &AppHandle) {
+    for (label, window) in app.webview_windows() {
+        if label == PORTAL {
+            let _ = window.hide();
+        } else if label.starts_with("portal-popup") {
+            let _ = window.close();
+        }
+    }
+}
+
+fn watch_start(app: AppHandle, generation: u64) {
+    std::thread::spawn(move || loop {
+        std::thread::sleep(std::time::Duration::from_secs(2));
+        let running = game_process_running(app.state::<AppState>());
+        let (step, label) = match app.state::<PortalWatch>().0.lock().unwrap().as_mut() {
+            Some(w) if w.generation == generation => {
+                (w.step(running, Instant::now()), w.label.clone())
+            }
+            // A newer press has its own watcher.
+            _ => return,
+        };
+        match step {
+            Step::Wait => continue,
+            Step::Reveal => {
+                eprintln!("portal: stalled, showing {label}");
+                reveal(&app, &label);
+                portal_status(&app, "needs-player");
+                continue;
+            }
+            Step::Running => {
+                put_away_portal(&app);
+                portal_status(&app, "running");
+            }
+            Step::CheckLauncher => portal_status(&app, "check-launcher"),
+            Step::Stop => portal_status(&app, "idle"),
+        }
+        return;
+    });
+}
+
+/// One press: the official page opens in an app window and the game-start button
+/// is pressed. The player signs in there themselves when needed. The window gets
+/// no app permissions (it is not in any capability).
+///
+/// Async: creating a window from a sync command deadlocks on Windows.
+#[tauri::command]
+async fn open_portal(app: AppHandle, confirm_pc: bool) -> Result<(), String> {
+    let url: tauri::Url = launcher::DEFAULT_PORTAL_URL
+        .parse()
+        .map_err(|_| "주소 형식이 올바르지 않습니다.")?;
+    if game_process_running(app.state::<AppState>()) {
+        return Err("게임이 이미 실행 중입니다.".into());
+    }
+    static PRESS: AtomicU64 = AtomicU64::new(1);
+    let generation = PRESS.fetch_add(1, Ordering::Relaxed);
+    *app.state::<PortalState>().0.lock().unwrap() = AutoStart::armed().confirming_pc(confirm_pc);
+    *app.state::<PortalWatch>().0.lock().unwrap() =
+        Some(Watch::new(generation, confirm_pc, Instant::now()));
+    portal_status(&app, "working");
+    watch_start(app.clone(), generation);
+    if let Some(w) = app.get_webview_window(PORTAL) {
+        return w.navigate(url).map_err(|e| e.to_string());
+    }
+    let window = portal_window(&app, PORTAL, url)?
+        .inner_size(1400.0, 900.0)
+        .build()
+        .map_err(|e| e.to_string())?;
+    // Closing only hides it: ending the browser would drop the sign-in session.
+    let hidden = window.clone();
+    window.on_window_event(move |event| {
+        if let WindowEvent::CloseRequested { api, .. } = event {
+            api.prevent_close();
+            let _ = hidden.hide();
+        }
+    });
+    Ok(())
+}
+
+/// The sign-in window and the popups it opens share one set of rules.
+fn portal_window<'a>(
+    app: &'a AppHandle,
+    label: &str,
+    url: tauri::Url,
+) -> Result<WebviewWindowBuilder<'a, tauri::Wry, AppHandle>, String> {
+    // Its own folder, so sign-in data stays apart from the app's pages.
+    let data = app
+        .path()
+        .app_local_data_dir()
+        .map_err(|e| e.to_string())?
+        .join(PORTAL);
+    let opener = app.clone();
+    let starter = app.clone();
+    Ok(
+        WebviewWindowBuilder::new(app, label, WebviewUrl::External(url))
+            .title("게임 시작")
+            // Hidden unless the player is needed.
+            .visible(false)
+            .data_directory(data)
+            .on_navigation(move |url| {
+                let ok = launcher::portal_allows(url.as_str());
+                if ok && url.scheme() == "kakaogamesstarter" {
+                    eprintln!("portal: starter link opened");
+                    let (ours, for_game) = {
+                        let state = starter.state::<PortalState>();
+                        let mut auto = state.0.lock().unwrap();
+                        let for_game = !auto.on_security();
+                        (auto.starter_opened(), for_game)
+                    };
+                    if ours && for_game {
+                        if let Some(w) = starter.state::<PortalWatch>().0.lock().unwrap().as_mut() {
+                            w.starter_for_game(Instant::now());
+                        }
+                        portal_status(&starter, "starting");
+                    }
+                    if let Some(link) = autologin::handler_link(url).filter(|_| ours) {
+                        // Handled here, so the webview must not open it too. If
+                        // Windows refuses, the webview asks as usual.
+                        let opened = autologin::open_link(&link);
+                        eprintln!("portal: starter started by the app: {opened}");
+                        return !opened;
+                    }
+                }
+                if !ok {
+                    eprintln!("portal: blocked {}", url.host_str().unwrap_or(url.scheme()));
+                }
+                ok
+            })
+            // Popups get their own app window so the start script reaches them.
+            .on_new_window(move |url, features| {
+                if !launcher::portal_allows(url.as_str()) {
+                    eprintln!(
+                        "portal: blocked popup {}",
+                        url.host_str().unwrap_or(url.scheme())
+                    );
+                    return NewWindowResponse::Deny;
+                }
+                static NEXT: AtomicU64 = AtomicU64::new(1);
+                let label = format!("{PORTAL}-popup-{}", NEXT.fetch_add(1, Ordering::Relaxed));
+                eprintln!(
+                    "portal: popup {}{}",
+                    url.host_str().unwrap_or(""),
+                    url.path()
+                );
+                let blank = "about:blank".parse().expect("a fixed address");
+                let popup = portal_window(&opener, &label, blank).and_then(|b| {
+                    b.window_features(features)
+                        // The size the page asks for can cut off its buttons.
+                        .inner_size(1000.0, 800.0)
+                        .build()
+                        .map_err(|e| e.to_string())
+                });
+                match popup {
+                    Ok(window) => NewWindowResponse::Create { window },
+                    Err(e) => {
+                        eprintln!("portal: popup failed: {e}");
+                        NewWindowResponse::Allow
+                    }
+                }
+            })
+            // Progress reports from the start script.
+            .on_document_title_changed(|_, title| {
+                if let Some(report) = title.strip_prefix("pga:") {
+                    eprintln!("portal: {report}");
+                }
+            })
+            .on_page_load(|window, payload| {
+                let url = payload.url();
+                // There is no address bar, so the title shows where it is.
+                if let Some(host) = url.host_str() {
+                    let _ = window.set_title(&format!("게임 시작 — {host}"));
+                }
+                if payload.event() != PageLoadEvent::Finished {
+                    return;
+                }
+                let app = window.app_handle();
+                if url.host_str() == Some("security-center.kakaogames.com") {
+                    portal_status(app, "pc-check");
+                }
+                let needed = match app.state::<PortalWatch>().0.lock().unwrap().as_mut() {
+                    Some(w) => {
+                        w.activity(window.label(), Instant::now());
+                        needs_player(url, w.confirm_pc)
+                    }
+                    None => false,
+                };
+                if needed {
+                    reveal(app, window.label());
+                    portal_status(app, "needs-player");
+                }
+                let script = window
+                    .state::<PortalState>()
+                    .0
+                    .lock()
+                    .unwrap()
+                    .script_for(url);
+                // Host and path only: the query can carry tokens.
+                eprintln!(
+                    "portal: loaded {}{} (press button: {})",
+                    url.host_str().unwrap_or(""),
+                    url.path(),
+                    script.is_some()
+                );
+                if let Some(script) = script {
+                    let _ = window.eval(&script);
+                }
+            }),
+    )
+}
+
 const SETTINGS_FILE: &str = "launcher_settings.json";
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -713,10 +1203,9 @@ fn running_process_names() -> Vec<String> {
 /// player pastes the checklist and sets the search by hand.
 #[tauri::command]
 fn open_trade_site(app: AppHandle, state: State<AppState>) -> Result<(), String> {
-    let url =
-        state.0.lock().unwrap().trade_url.clone().ok_or(
-            "거래소 주소가 설정되지 않았습니다. 런처 화면에서 공식 거래소 주소를 저장하세요.",
-        )?;
+    let url = state.0.lock().unwrap().trade_url.clone().ok_or(
+        "거래소 주소가 설정되지 않았습니다. 설정 > 일반에서 공식 거래소 주소를 저장하세요.",
+    )?;
     let url = launcher::validate_official_url(&url)?;
     app.opener()
         .open_url(url, None::<&str>)
@@ -935,6 +1424,7 @@ fn show_clipboard_item(app: &AppHandle) {
     let Ok(assessment) = assess(&text, &profile) else {
         return;
     };
+    let assessment = with_wear(app, assessment);
     if let Some(w) = app.get_webview_window("overlay") {
         remember_assessment(app, &assessment);
         let _ = app.emit_to("overlay", "overlay:result", &assessment);
@@ -975,6 +1465,10 @@ pub fn run() {
             busy: AtomicBool::new(false),
         })
         .manage(ProfileState(Mutex::new(BuildProfile::default())))
+        .manage(CharacterState::default())
+        .manage(PortalState::default())
+        .manage(PortalWatch::default())
+        .manage(HistoryState::default())
         .setup(|app| {
             let handle = app.handle().clone();
             let registered = app
@@ -989,15 +1483,31 @@ pub fn run() {
             app.state::<AppState>().0.lock().unwrap().hotkey_registered = registered;
             restore_overlay_position(app.handle());
             *app.state::<ProfileState>().0.lock().unwrap() = load_profile_file(app.handle());
+            if let Some(text) =
+                history_path(app.handle()).and_then(|p| std::fs::read_to_string(p).ok())
+            {
+                let entries = history::parse(&text);
+                *app.state::<LlmState>().last.lock().unwrap() = newest_assessment(&entries);
+                *app.state::<HistoryState>().0.lock().unwrap() = entries;
+            }
             watch_clipboard(app.handle().clone());
             load_launcher_file(app.handle());
             *app.state::<LlmState>().config.lock().unwrap() = load_llm_config(app.handle());
             *app.state::<MarketState>().config.lock().unwrap() = load_market_config(app.handle());
             monitor_game(app.handle().clone());
+            load_character_file(app.handle());
+            watch_game_log(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            game_process_running,
+            get_history,
+            cancel_start,
+            clear_history,
+            show_portal,
             assess_text,
+            get_character,
+            save_character,
             get_status,
             set_mock_game,
             set_manual_ready,
@@ -1012,6 +1522,7 @@ pub fn run() {
             llm_cancel,
             save_launcher_settings,
             open_official_page,
+            open_portal,
             open_trade_site,
             copy_trade_checklist,
             find_game_processes,
@@ -1080,6 +1591,23 @@ mod tests {
     #[test]
     fn non_item_text_is_an_error() {
         assert!(assess("hello", &BuildProfile::default()).is_err());
+    }
+}
+
+#[cfg(test)]
+mod restore_tests {
+    use super::*;
+
+    #[test]
+    fn the_newest_appraisal_survives_a_restart() {
+        let text =
+            include_str!("../../../../crates/poe2-core/tests/fixtures/ko/sample_crossbow_01.txt");
+        let a = assess(text, &BuildProfile::default()).unwrap();
+        let mut entries = Vec::new();
+        history::add(&mut entries, 1, serde_json::to_value(&a).unwrap());
+        let back = newest_assessment(&history::parse(&serde_json::to_string(&entries).unwrap()));
+        assert_eq!(back.map(|b| b.item.base_type), Some(a.item.base_type));
+        assert!(newest_assessment(&[]).is_none());
     }
 }
 

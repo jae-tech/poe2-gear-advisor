@@ -17,6 +17,7 @@ pub mod parser;
 pub mod trade;
 pub mod value;
 pub mod verdict;
+pub mod wear;
 
 pub use catalog::ModCatalog;
 pub use compare::{compare_all_slots, compare_item, BuildProfile, ComparisonResult};

@@ -1,15 +1,13 @@
 <script lang="ts">
   import type { Assessment } from './types';
+  import { rarityLabel, slotLabel } from './labels';
 
   let { data }: { data: Assessment } = $props();
 
   const gradeLabel = { a: 'A', b: 'B', c: 'C', d: 'D' } as const;
-  const actionLabel = {
-    sellOrKeepReview: '판매/보관 검토',
-    hold: '판단 보류',
-    vendorCandidate: '상점 처분 후보'
-  } as const;
   const confLabel = { low: '낮음', medium: '중간', high: '높음' } as const;
+
+  const wearLabel = { ok: '착용 가능', blocked: '지금은 착용 불가', unsure: '착용 확인 필요' } as const;
 
   const v = $derived(data.verdict);
   const methodLabel = {
@@ -25,7 +23,7 @@
     <div>
       <h2>{item.name ?? item.baseType}</h2>
       <div class="muted">
-        {item.baseType}{item.itemLevel ? ` · iLv ${item.itemLevel}` : ''} · {item.rarity}
+        {item.baseType}{item.itemLevel ? ` · 아이템 레벨 ${item.itemLevel}` : ''} · {rarityLabel(item.rarity)}
       </div>
     </div>
     <div class="grade grade-{r.grade ?? 'none'}">
@@ -34,39 +32,47 @@
     </div>
   </header>
 
+  <!-- The answer comes first; everything below is why. -->
   <div class="verdict verdict-{v.kind}">
     <div class="vhead">
-      <strong>{v.labelKo}{v.slot ? ` → ${v.slot}` : ''}</strong>
+      <strong>{v.labelKo}{v.slot ? ` → ${slotLabel(v.slot)}` : ''}</strong>
       {#if v.salvageMethod}<span class="muted small">{methodLabel[v.salvageMethod]}</span>{/if}
+      {#if data.basis}<span class="muted small">{data.basis}</span>{/if}
     </div>
     <ul>{#each v.reasons as reason}<li>{reason}</li>{/each}</ul>
   </div>
 
-  {#if data.comparisons.some((c) => c.compatible && c.rawDelta.length)}
+  {#if data.wear}
+    <div class="wear wear-{data.wear.status}">
+      <strong>{wearLabel[data.wear.status]}</strong>
+      {#if data.wear.reasons.length}<span class="small">{data.wear.reasons.join(' · ')}</span>{/if}
+    </div>
+  {/if}
+
+  {#if data.comparisons.some((c) => c.compatible && (c.dps || c.rawDelta.length))}
     <details>
       <summary>장비 비교</summary>
       {#each data.comparisons.filter((c) => c.compatible) as c}
         <div class="cmp">
-          <strong>{c.slot}</strong>
+          <strong>{slotLabel(c.slot)}</strong>
           {#if c.score !== null}<span class="muted">점수 {c.score >= 0 ? '+' : ''}{c.score.toFixed(2)}</span>{/if}
           <ul>
+            {#if c.dps}
+              <li class:neg={c.dps.after < c.dps.before}>
+                DPS: {c.dps.before.toFixed(0)} → {c.dps.after.toFixed(0)}
+              </li>
+            {/if}
             {#each c.rawDelta as d}
               <li class:neg={d.delta < 0}>
-                {d.canonicalStatId}: {d.before} → {d.after} ({d.delta >= 0 ? '+' : ''}{+d.delta.toFixed(1)})
+                {d.labelKo || d.canonicalStatId}: {d.before} → {d.after} ({d.delta >= 0 ? '+' : ''}{+d.delta.toFixed(1)})
               </li>
             {/each}
-            {#each c.targetWarnings as w}<li class="neg">⚠ {w.message}</li>{/each}
+            {#each c.targetWarnings as w}<li class="neg">{w.message}</li>{/each}
           </ul>
         </div>
       {/each}
     </details>
   {/if}
-
-  <div class="row">
-    <span class="tag">{actionLabel[r.suggestedAction]}</span>
-    <span class="muted">신뢰도 {confLabel[r.confidence]}</span>
-    <span class="market">{r.marketNote}</span>
-  </div>
 
   {#if r.perMod.length}
     <ul class="mods">
@@ -83,20 +89,27 @@
     </ul>
   {/if}
 
-  {#if r.reasons.length}
-    <ul class="reasons">
-      {#each r.reasons as reason}<li>{reason}</li>{/each}
-    </ul>
-  {/if}
+  <div class="row">
+    <span class="muted">신뢰도 {confLabel[r.confidence]}</span>
+    <span class="market">{r.marketNote}</span>
+  </div>
 
-  {#if r.relevantArchetypes.length > 1}
-    <div class="muted small">
-      다른 빌드 유형:
-      {r.relevantArchetypes
-        .slice(1, 4)
-        .map((a) => `${a.labelKo} ${a.score.toFixed(0)}`)
-        .join(' · ')}
-    </div>
+  {#if r.reasons.length || r.relevantArchetypes.length > 1}
+    <details>
+      <summary>점수 근거</summary>
+      <ul class="reasons">
+        {#each r.reasons as reason}<li>{reason}</li>{/each}
+      </ul>
+      {#if r.relevantArchetypes.length > 1}
+        <div class="muted small">
+          다른 빌드 유형:
+          {r.relevantArchetypes
+            .slice(1, 4)
+            .map((a) => `${a.labelKo} ${a.score.toFixed(0)}`)
+            .join(' · ')}
+        </div>
+      {/if}
+    </details>
   {/if}
 
   {#if r.unknowns.length}
@@ -120,24 +133,26 @@
   .grade-c .g { color: var(--warn); }
   .grade-d .g { color: var(--bad); }
   .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-  .tag { background: #2a2f39; border: 1px solid var(--line); padding: 2px 8px; border-radius: 10px; }
   .market { margin-left: auto; color: var(--warn); }
   ul { margin: 0; padding-left: 18px; }
+  summary { cursor: pointer; }
   .mods { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-  .mods li { display: flex; justify-content: space-between; gap: 8px; padding: 3px 6px; border-radius: 4px; background: #232830; }
-  .mods li.ineffective { opacity: 0.6; }
-  .mods li.unsupported { border-left: 3px solid var(--warn); }
+  .mods li { display: flex; justify-content: space-between; gap: 8px; padding: 3px 6px; border-radius: 4px; background: var(--raise); }
+  .mods li.ineffective .text { color: var(--muted); }
+  .mods li.unsupported { background: color-mix(in srgb, var(--warn) 16%, var(--raise)); }
   .meta { color: var(--muted); font-size: 12px; white-space: nowrap; }
   .reasons { color: var(--muted); font-size: 13px; }
   .small { font-size: 12px; }
-  .verdict { border-left: 4px solid var(--line); background: #232830; padding: 8px 10px; border-radius: 4px; }
-  .verdict .vhead { display: flex; justify-content: space-between; gap: 8px; font-size: 16px; }
-  .verdict ul { margin-top: 4px; font-size: 13px; color: var(--muted); }
-  .verdict-equip { border-color: var(--good); }
-  .verdict-equipCaution { border-color: var(--warn); }
-  .verdict-sell { border-color: var(--accent); }
-  .verdict-keep { border-color: #6aa7e0; }
-  .verdict-salvage { border-color: var(--bad); }
+  .verdict, .wear { --tone: var(--line); background: color-mix(in srgb, var(--tone) 16%, var(--raise)); padding: 8px 10px; border-radius: 4px; }
+  .verdict .vhead { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 16px; }
+  .verdict ul { margin-top: 4px; font-size: 13px; }
+  .verdict .muted { color: var(--text); }
+  .verdict-equip, .wear-ok { --tone: var(--good); }
+  .verdict-equipCaution, .wear-unsure { --tone: var(--warn); }
+  .verdict-sell { --tone: var(--accent); }
+  .verdict-keep { --tone: var(--keep); }
+  .verdict-salvage, .wear-blocked { --tone: var(--bad); }
   .cmp { margin: 6px 0; }
   .neg { color: var(--bad); }
+  .wear { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
 </style>

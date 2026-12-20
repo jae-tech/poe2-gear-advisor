@@ -4,6 +4,9 @@ import type {
   AppStatus,
   ArchetypeInfo,
   BuildProfile,
+  CharacterSettings,
+  CharacterView,
+  HistoryEntry,
   LlmConfig,
   MarketConfig,
   MarketSummary,
@@ -39,6 +42,7 @@ export const saveLauncherSettings = (
   launcherUrl: string | null,
   tradeUrl: string | null
 ) => invoke<AppStatus>('save_launcher_settings', { mode, processNames, launcherUrl, tradeUrl });
+export const openPortal = (confirmPc: boolean) => invoke<void>('open_portal', { confirmPc });
 export const openOfficialPage = () => invoke<void>('open_official_page');
 export const findGameProcesses = () => invoke<string[]>('find_game_processes');
 export const getLlmConfig = () => invoke<LlmConfig>('get_llm_config');
@@ -54,3 +58,11 @@ export const getMarketConfig = () => invoke<MarketConfig>('get_market_config');
 export const saveMarketConfig = (config: MarketConfig) =>
   invoke<MarketConfig>('save_market_config', { config });
 export const marketLookup = () => invoke<MarketSummary>('market_lookup');
+export const getCharacter = () => invoke<CharacterView>('get_character');
+export const saveCharacter = (settings: CharacterSettings) =>
+  invoke<CharacterView>('save_character', { settings });
+export const gameProcessRunning = () => invoke<boolean>('game_process_running');
+export const showPortal = () => invoke<void>('show_portal');
+export const cancelStart = () => invoke<void>('cancel_start');
+export const getHistory = () => invoke<HistoryEntry[]>('get_history');
+export const clearHistory = () => invoke<void>('clear_history');

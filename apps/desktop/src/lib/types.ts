@@ -76,6 +76,8 @@ export interface Verdict {
 
 export interface StatDelta {
   canonicalStatId: string;
+  /** Empty in history saved before it existed. */
+  labelKo: string;
   before: number;
   after: number;
   delta: number;
@@ -87,6 +89,8 @@ export interface TargetWarning {
 }
 
 export interface ComparisonResult {
+  /** Set when both weapons print their damage and attack speed. */
+  dps?: { before: number; after: number } | null;
   slot: string;
   compatible: boolean;
   rawDelta: StatDelta[];
@@ -97,7 +101,38 @@ export interface ComparisonResult {
   unscored: string[];
 }
 
+export interface WearCheck {
+  status: 'ok' | 'blocked' | 'unsure';
+  reasons: string[];
+}
+
+export interface CharacterSettings {
+  name: string | null;
+  str: number | null;
+  dex: number | null;
+  int: number | null;
+  gameFolder: string | null;
+}
+
+export interface LogCharacter {
+  name: string;
+  class: string;
+  level: number;
+  ups: number;
+  party: boolean;
+}
+
+export interface CharacterView {
+  settings: CharacterSettings;
+  candidates: LogCharacter[];
+  logFound: boolean;
+  current: LogCharacter | null;
+}
+
 export interface Assessment {
+  wear: WearCheck | null;
+  /** Who it was judged for. Missing in older history. */
+  basis?: string | null;
   item: Item;
   result: ItemValueResult;
   comparisons: ComparisonResult[];
@@ -189,4 +224,9 @@ export interface MarketSummary {
   skippedMods: string[];
   caution: string | null;
   fromCache: boolean;
+}
+
+export interface HistoryEntry {
+  at: number;
+  assessment: Assessment;
 }

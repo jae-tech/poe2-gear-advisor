@@ -221,7 +221,6 @@ fn too_many_unknowns_withholds_score() {
 fn blocked_cases_hold_without_score() {
     for path in [
         "en/ring_unidentified.txt",
-        "en/boots_unsupported.txt",
         "en/ring_magic.txt",
         "en/unique_ring_flavour.txt",
     ] {

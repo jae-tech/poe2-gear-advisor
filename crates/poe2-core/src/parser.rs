@@ -19,11 +19,11 @@ const SEPARATOR: &str = "--------";
 
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum ParseError {
-    #[error("clipboard text is empty")]
+    #[error("복사한 글이 비어 있습니다. 게임에서 아이템에 마우스를 올리고 Ctrl+C를 누르세요.")]
     Empty,
-    #[error("text does not look like a copied item (no rarity line)")]
+    #[error("아이템 글이 아닙니다. 게임에서 Ctrl+C로 복사한 글 전체를 붙여넣으세요.")]
     NotAnItem,
-    #[error("item has no base type line")]
+    #[error("아이템 종류 줄이 없습니다. 게임에서 Ctrl+C로 복사한 글 전체를 붙여넣으세요.")]
     MissingBaseType,
 }
 
@@ -145,6 +145,16 @@ fn slot_from_class(class: &str) -> Option<String> {
         "Shields" | "방패" => "shield",
         "Quivers" | "화살통" => "quiver",
         "Sceptres" | "셉터" => "sceptre",
+        "Bows" | "활" => "bow",
+        "Crossbows" | "쇠뇌" => "crossbow",
+        "One Hand Maces" | "한손 철퇴" => "mace1",
+        "Two Hand Maces" | "양손 철퇴" => "mace2",
+        "Quarterstaves" | "육척봉" => "quarterstaff",
+        "Spears" | "창" => "spear",
+        "Staves" | "지팡이" => "staff",
+        "Wands" | "마법봉" => "wand",
+        "Foci" | "집중구" => "focus",
+        "Bucklers" | "버클러" | "거대 방패" | "타지" | "문양 방패" => "shield",
         _ => return None,
     };
     Some(slot.to_string())
@@ -241,8 +251,8 @@ fn parse_meta(line: &str, item: &mut Item, in_req_block: &mut bool) -> bool {
             item.identified = false;
             return true;
         }
-        "Corrupted" | "타락" | "타락함" => {
-            item.corrupted = true;
+        "Corrupted" | "타락" | "타락함" | "분열된 아이템" | "Fractured Item" => {
+            item.corrupted |= line != "분열된 아이템" && line != "Fractured Item";
             return true;
         }
         "Requirements:" | "요구 사항:" | "요구사항:" => {
@@ -268,7 +278,12 @@ fn parse_meta(line: &str, item: &mut Item, in_req_block: &mut bool) -> bool {
     }
     if *in_req_block {
         if let Some((k, v)) = line.split_once(':') {
-            if apply_requirement(k.trim(), v.trim(), &mut item.requirements) {
+            if apply_requirement(
+                k.trim(),
+                v.trim(),
+                v.contains("(unmet)"),
+                &mut item.requirements,
+            ) {
                 return true;
             }
         }
@@ -284,30 +299,34 @@ fn parse_meta(line: &str, item: &mut Item, in_req_block: &mut bool) -> bool {
 fn parse_requirement_list(v: &str, req: &mut Requirements) {
     for part in v.split(',') {
         // The client marks a requirement the character does not meet yet.
+        let unmet = part.contains("(unmet)");
         let tokens: Vec<&str> = part
             .split_whitespace()
             .filter(|t| *t != "(unmet)")
             .collect();
         if let [a, b] = tokens.as_slice() {
-            if let Some(n) = leading_u32(a) {
-                apply_requirement(b, &n.to_string(), req);
-            } else {
-                apply_requirement(a, b, req);
-            }
+            let (key, value) = match leading_u32(a) {
+                Some(n) => (*b, n.to_string()),
+                None => (*a, b.to_string()),
+            };
+            apply_requirement(key, &value, unmet, req);
         }
     }
 }
 
-fn apply_requirement(key: &str, value: &str, req: &mut Requirements) -> bool {
+fn apply_requirement(key: &str, value: &str, unmet: bool, req: &mut Requirements) -> bool {
     let n = leading_u32(value);
-    let slot = match key {
-        "Level" | "레벨" => &mut req.level,
-        "Str" | "Strength" | "힘" => &mut req.str,
-        "Dex" | "Dexterity" | "민첩" => &mut req.dex,
-        "Int" | "Intelligence" | "지능" => &mut req.int,
+    let (name, slot) = match key {
+        "Level" | "레벨" => ("level", &mut req.level),
+        "Str" | "Strength" | "힘" => ("str", &mut req.str),
+        "Dex" | "Dexterity" | "민첩" => ("dex", &mut req.dex),
+        "Int" | "Intelligence" | "지능" => ("int", &mut req.int),
         _ => return false,
     };
     *slot = n;
+    if unmet {
+        req.unmet.push(name.to_string());
+    }
     true
 }
 

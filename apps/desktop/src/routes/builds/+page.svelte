@@ -10,18 +10,8 @@
     setEquipment
   } from '$lib/api';
   import type { ArchetypeInfo, BuildProfile, StatInfo } from '$lib/types';
+  import { SLOTS } from '$lib/labels';
 
-  const SLOTS: [string, string][] = [
-    ['ring1', '반지 1'],
-    ['ring2', '반지 2'],
-    ['amulet', '목걸이'],
-    ['belt', '허리띠'],
-    ['helmet', '투구'],
-    ['body', '갑옷'],
-    ['gloves', '장갑'],
-    ['boots', '장화'],
-    ['shield', '방패']
-  ];
   const TARGETS: [string, string][] = [
     ['fire_resistance', '화염 저항 합계 목표'],
     ['cold_resistance', '냉기 저항 합계 목표'],
@@ -85,8 +75,7 @@
   }
 </script>
 
-<main>
-  <p><a href="/">← 런처</a></p>
+<main class="page">
   <h1>빌드·장비</h1>
   <p class="muted small">
     여기서 등록한 장비와 가중치로 오버레이가 "교체"를 판단합니다. 저장 위치는 이 PC의 앱 설정
@@ -132,7 +121,7 @@
 
   <section class="panel">
     <h2>장착 장비 등록</h2>
-    <p class="muted small">게임에서 Ctrl+C로 복사한 아이템 텍스트를 슬롯에 붙여넣으세요. 현재는 반지·목걸이만 감정이 지원됩니다.</p>
+    <p class="muted small">게임에서 Ctrl+C로 복사한 아이템 텍스트를 슬롯에 붙여넣으세요. 무기를 등록하면 같은 종류의 무기를 DPS로 비교합니다. 화살통·집중구는 아직 비교할 수 없습니다.</p>
     {#each SLOTS as [slot, label]}
       <div class="slot">
         <div class="slot-head">
@@ -148,7 +137,6 @@
 </main>
 
 <style>
-  main { max-width: 760px; margin: 0 auto; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; margin: 8px 0; }
   label { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
   input, select, textarea { background: #101216; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; font: inherit; }

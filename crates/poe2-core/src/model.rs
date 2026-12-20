@@ -91,6 +91,9 @@ pub struct Requirements {
     pub str: Option<u32>,
     pub dex: Option<u32>,
     pub int: Option<u32>,
+    /// Requirements the client marked `(unmet)`: "level", "str", "dex", "int".
+    #[serde(default)]
+    pub unmet: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -22,7 +22,9 @@
         "gloves",
         "boots",
         "belt",
-        "shield"
+        "shield",
+        "quiver",
+        "focus"
       ],
       "tags": [
         "life",
@@ -49,7 +51,13 @@
         "helmet",
         "gloves",
         "boots",
-        "belt"
+        "belt",
+        "body",
+        "shield",
+        "wand",
+        "staff",
+        "sceptre",
+        "focus"
       ],
       "tags": [
         "mana",
@@ -77,7 +85,9 @@
         "helmet",
         "gloves",
         "boots",
-        "shield"
+        "shield",
+        "belt",
+        "focus"
       ],
       "tags": [
         "energy_shield",
@@ -106,7 +116,9 @@
         "gloves",
         "boots",
         "belt",
-        "shield"
+        "shield",
+        "quiver",
+        "focus"
       ],
       "tags": [
         "resistance",
@@ -136,7 +148,9 @@
         "gloves",
         "boots",
         "belt",
-        "shield"
+        "shield",
+        "quiver",
+        "focus"
       ],
       "tags": [
         "resistance",
@@ -166,7 +180,9 @@
         "gloves",
         "boots",
         "belt",
-        "shield"
+        "shield",
+        "quiver",
+        "focus"
       ],
       "tags": [
         "resistance",
@@ -196,7 +212,9 @@
         "gloves",
         "boots",
         "belt",
-        "shield"
+        "shield",
+        "quiver",
+        "focus"
       ],
       "tags": [
         "resistance",
@@ -219,7 +237,15 @@
       },
       "applicableSlots": [
         "ring",
-        "amulet"
+        "amulet",
+        "body",
+        "helmet",
+        "gloves",
+        "boots",
+        "shield",
+        "belt",
+        "quiver",
+        "focus"
       ],
       "tags": [
         "resistance",
@@ -245,7 +271,19 @@
         "amulet",
         "belt",
         "gloves",
-        "helmet"
+        "helmet",
+        "body",
+        "boots",
+        "shield",
+        "bow",
+        "crossbow",
+        "mace1",
+        "mace2",
+        "quarterstaff",
+        "spear",
+        "wand",
+        "staff",
+        "sceptre"
       ],
       "tags": [
         "attribute",
@@ -269,7 +307,20 @@
         "ring",
         "amulet",
         "gloves",
-        "boots"
+        "boots",
+        "body",
+        "helmet",
+        "shield",
+        "belt",
+        "bow",
+        "crossbow",
+        "mace1",
+        "mace2",
+        "quarterstaff",
+        "spear",
+        "wand",
+        "staff",
+        "sceptre"
       ],
       "tags": [
         "attribute",
@@ -293,7 +344,20 @@
         "ring",
         "amulet",
         "helmet",
-        "gloves"
+        "gloves",
+        "body",
+        "boots",
+        "shield",
+        "belt",
+        "bow",
+        "crossbow",
+        "mace1",
+        "mace2",
+        "quarterstaff",
+        "spear",
+        "wand",
+        "staff",
+        "sceptre"
       ],
       "tags": [
         "attribute",
@@ -314,7 +378,23 @@
         ]
       },
       "applicableSlots": [
-        "amulet"
+        "amulet",
+        "body",
+        "helmet",
+        "gloves",
+        "boots",
+        "shield",
+        "ring",
+        "belt",
+        "bow",
+        "crossbow",
+        "mace1",
+        "mace2",
+        "quarterstaff",
+        "spear",
+        "wand",
+        "staff",
+        "sceptre"
       ],
       "tags": [
         "attribute"
@@ -337,7 +417,14 @@
         "ring",
         "amulet",
         "gloves",
-        "helmet"
+        "helmet",
+        "bow",
+        "crossbow",
+        "mace1",
+        "mace2",
+        "quarterstaff",
+        "spear",
+        "quiver"
       ],
       "tags": [
         "attack",
@@ -384,7 +471,15 @@
       },
       "applicableSlots": [
         "ring",
-        "gloves"
+        "gloves",
+        "bow",
+        "crossbow",
+        "mace1",
+        "mace2",
+        "quarterstaff",
+        "spear",
+        "helmet",
+        "quiver"
       ],
       "tags": [
         "attack",
@@ -406,7 +501,12 @@
       },
       "applicableSlots": [
         "ring",
-        "amulet"
+        "amulet",
+        "wand",
+        "staff",
+        "sceptre",
+        "focus",
+        "body"
       ],
       "tags": [
         "caster",
@@ -423,13 +523,15 @@
           "Adds # to # Physical Damage to Attacks"
         ],
         "ko": [
-          "공격 시 물리 피해 #~# 추가", "공격에 물리 피해 #~# 추가"
+          "공격 시 물리 피해 #~# 추가",
+          "공격에 물리 피해 #~# 추가"
         ]
       },
       "applicableSlots": [
         "ring",
         "gloves",
-        "quiver"
+        "quiver",
+        "belt"
       ],
       "tags": [
         "attack",
@@ -447,13 +549,15 @@
           "Adds # to # Fire Damage to Attacks"
         ],
         "ko": [
-          "공격 시 화염 피해 #~# 추가", "공격에 화염 피해 #~# 추가"
+          "공격 시 화염 피해 #~# 추가",
+          "공격에 화염 피해 #~# 추가"
         ]
       },
       "applicableSlots": [
         "ring",
         "gloves",
-        "quiver"
+        "quiver",
+        "belt"
       ],
       "tags": [
         "attack",
@@ -472,13 +576,15 @@
           "Adds # to # Cold Damage to Attacks"
         ],
         "ko": [
-          "공격 시 냉기 피해 #~# 추가", "공격에 냉기 피해 #~# 추가"
+          "공격 시 냉기 피해 #~# 추가",
+          "공격에 냉기 피해 #~# 추가"
         ]
       },
       "applicableSlots": [
         "ring",
         "gloves",
-        "quiver"
+        "quiver",
+        "belt"
       ],
       "tags": [
         "attack",
@@ -503,7 +609,8 @@
       "applicableSlots": [
         "ring",
         "gloves",
-        "quiver"
+        "quiver",
+        "belt"
       ],
       "tags": [
         "attack",
@@ -527,7 +634,17 @@
       },
       "applicableSlots": [
         "ring",
-        "amulet"
+        "amulet",
+        "body",
+        "helmet",
+        "gloves",
+        "boots",
+        "shield",
+        "belt",
+        "wand",
+        "staff",
+        "sceptre",
+        "focus"
       ],
       "tags": [
         "mana",
@@ -550,7 +667,10 @@
       "applicableSlots": [
         "amulet",
         "body",
-        "sceptre"
+        "sceptre",
+        "wand",
+        "staff",
+        "focus"
       ],
       "tags": [
         "spirit",
@@ -572,7 +692,15 @@
       },
       "applicableSlots": [
         "amulet",
-        "quiver"
+        "quiver",
+        "bow",
+        "crossbow",
+        "mace1",
+        "mace2",
+        "quarterstaff",
+        "spear",
+        "gloves",
+        "helmet"
       ],
       "tags": [
         "crit",
@@ -594,7 +722,13 @@
       },
       "applicableSlots": [
         "ring",
-        "amulet"
+        "amulet",
+        "body",
+        "helmet",
+        "gloves",
+        "boots",
+        "shield",
+        "belt"
       ],
       "tags": [
         "evasion",
@@ -616,7 +750,13 @@
       },
       "applicableSlots": [
         "ring",
-        "amulet"
+        "amulet",
+        "body",
+        "helmet",
+        "gloves",
+        "boots",
+        "shield",
+        "belt"
       ],
       "tags": [
         "armour",
@@ -639,7 +779,14 @@
       "applicableSlots": [
         "amulet",
         "gloves",
-        "quiver"
+        "quiver",
+        "bow",
+        "crossbow",
+        "mace1",
+        "mace2",
+        "quarterstaff",
+        "spear",
+        "helmet"
       ],
       "tags": [
         "crit",
@@ -666,7 +813,8 @@
         "helmet",
         "gloves",
         "boots",
-        "belt"
+        "belt",
+        "shield"
       ],
       "tags": [
         "life",
@@ -688,7 +836,12 @@
       },
       "applicableSlots": [
         "ring",
-        "amulet"
+        "amulet",
+        "wand",
+        "staff",
+        "sceptre",
+        "focus",
+        "body"
       ],
       "tags": [
         "damage",
@@ -711,7 +864,12 @@
       },
       "applicableSlots": [
         "ring",
-        "amulet"
+        "amulet",
+        "wand",
+        "staff",
+        "sceptre",
+        "focus",
+        "body"
       ],
       "tags": [
         "damage",
@@ -735,7 +893,14 @@
       "applicableSlots": [
         "ring",
         "amulet",
-        "gloves"
+        "gloves",
+        "bow",
+        "crossbow",
+        "mace1",
+        "mace2",
+        "quarterstaff",
+        "spear",
+        "quiver"
       ],
       "tags": [
         "life",
@@ -759,7 +924,14 @@
       "applicableSlots": [
         "ring",
         "amulet",
-        "gloves"
+        "gloves",
+        "bow",
+        "crossbow",
+        "mace1",
+        "mace2",
+        "quarterstaff",
+        "spear",
+        "quiver"
       ],
       "tags": [
         "life"
@@ -783,7 +955,8 @@
         "helmet",
         "gloves",
         "boots",
-        "shield"
+        "shield",
+        "focus"
       ],
       "tags": [
         "energy_shield",
@@ -818,6 +991,772 @@
       "polarity": "positive",
       "referenceMax": null,
       "sourceRef": "real-ko-item (en wording unverified)"
+    },
+    {
+      "canonicalStatId": "local_physical_percent",
+      "templates": {
+        "en": [],
+        "ko": [
+          "물리 피해 #% 증가"
+        ]
+      },
+      "applicableSlots": [
+        "bow",
+        "crossbow",
+        "mace1",
+        "mace2",
+        "quarterstaff",
+        "spear"
+      ],
+      "tags": [
+        "attack",
+        "physical"
+      ],
+      "polarity": "positive",
+      "referenceMax": 120,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "local_physical_added",
+      "templates": {
+        "en": [],
+        "ko": [
+          "물리 피해 #~# 추가"
+        ]
+      },
+      "applicableSlots": [
+        "bow",
+        "crossbow",
+        "mace1",
+        "mace2",
+        "quarterstaff",
+        "spear"
+      ],
+      "tags": [
+        "attack",
+        "physical"
+      ],
+      "polarity": "positive",
+      "referenceMax": 14,
+      "referenceBySlot": {
+        "crossbow": 22,
+        "bow": 22,
+        "mace2": 22,
+        "quarterstaff": 22
+      },
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "local_fire_added",
+      "templates": {
+        "en": [],
+        "ko": [
+          "화염 피해 #~# 추가"
+        ]
+      },
+      "applicableSlots": [
+        "bow",
+        "crossbow",
+        "mace1",
+        "mace2",
+        "quarterstaff",
+        "spear"
+      ],
+      "tags": [
+        "attack",
+        "fire"
+      ],
+      "polarity": "positive",
+      "referenceMax": 20,
+      "referenceBySlot": {
+        "crossbow": 30,
+        "bow": 30,
+        "mace2": 30,
+        "quarterstaff": 30
+      },
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "local_cold_added",
+      "templates": {
+        "en": [],
+        "ko": [
+          "냉기 피해 #~# 추가"
+        ]
+      },
+      "applicableSlots": [
+        "bow",
+        "crossbow",
+        "mace1",
+        "mace2",
+        "quarterstaff",
+        "spear"
+      ],
+      "tags": [
+        "attack",
+        "cold"
+      ],
+      "polarity": "positive",
+      "referenceMax": 18,
+      "referenceBySlot": {
+        "crossbow": 27,
+        "bow": 27,
+        "mace2": 27,
+        "quarterstaff": 27
+      },
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "local_lightning_added",
+      "templates": {
+        "en": [],
+        "ko": [
+          "번개 피해 #~# 추가"
+        ]
+      },
+      "applicableSlots": [
+        "bow",
+        "crossbow",
+        "mace1",
+        "mace2",
+        "quarterstaff",
+        "spear"
+      ],
+      "tags": [
+        "attack",
+        "lightning"
+      ],
+      "polarity": "positive",
+      "referenceMax": 20,
+      "referenceBySlot": {
+        "crossbow": 30,
+        "bow": 30,
+        "mace2": 30,
+        "quarterstaff": 30
+      },
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "movement_speed",
+      "templates": {
+        "en": [],
+        "ko": [
+          "이동 속도 #% 증가"
+        ]
+      },
+      "applicableSlots": [
+        "boots"
+      ],
+      "tags": [
+        "speed"
+      ],
+      "polarity": "positive",
+      "referenceMax": 30,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "increased_armour",
+      "templates": {
+        "en": [],
+        "ko": [
+          "방어도 #% 증가"
+        ]
+      },
+      "applicableSlots": [
+        "body",
+        "helmet",
+        "gloves",
+        "boots",
+        "shield",
+        "belt"
+      ],
+      "tags": [
+        "defence"
+      ],
+      "polarity": "positive",
+      "referenceMax": 80,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "increased_evasion",
+      "templates": {
+        "en": [],
+        "ko": [
+          "회피 #% 증가"
+        ]
+      },
+      "applicableSlots": [
+        "body",
+        "helmet",
+        "gloves",
+        "boots",
+        "shield",
+        "belt"
+      ],
+      "tags": [
+        "defence"
+      ],
+      "polarity": "positive",
+      "referenceMax": 80,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "increased_armour_evasion",
+      "templates": {
+        "en": [],
+        "ko": [
+          "방어도 및 회피 #% 증가"
+        ]
+      },
+      "applicableSlots": [
+        "body",
+        "helmet",
+        "gloves",
+        "boots",
+        "shield"
+      ],
+      "tags": [
+        "defence"
+      ],
+      "polarity": "positive",
+      "referenceMax": 80,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "increased_armour_es",
+      "templates": {
+        "en": [],
+        "ko": [
+          "방어도 및 에너지 보호막 #% 증가"
+        ]
+      },
+      "applicableSlots": [
+        "body",
+        "helmet",
+        "gloves",
+        "boots",
+        "shield"
+      ],
+      "tags": [
+        "defence"
+      ],
+      "polarity": "positive",
+      "referenceMax": 80,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "increased_evasion_es",
+      "templates": {
+        "en": [],
+        "ko": [
+          "회피 및 에너지 보호막 #% 증가"
+        ]
+      },
+      "applicableSlots": [
+        "body",
+        "helmet",
+        "gloves",
+        "boots",
+        "shield"
+      ],
+      "tags": [
+        "defence"
+      ],
+      "polarity": "positive",
+      "referenceMax": 80,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "increased_max_energy_shield",
+      "templates": {
+        "en": [],
+        "ko": [
+          "에너지 보호막 최대치 #% 증가"
+        ]
+      },
+      "applicableSlots": [
+        "belt",
+        "amulet",
+        "focus"
+      ],
+      "tags": [
+        "defence"
+      ],
+      "polarity": "positive",
+      "referenceMax": 40,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "projectile_skill_level",
+      "templates": {
+        "en": [],
+        "ko": [
+          "모든 투사체 스킬 레벨 +#"
+        ]
+      },
+      "applicableSlots": [
+        "bow",
+        "crossbow",
+        "quiver",
+        "amulet",
+        "gloves"
+      ],
+      "tags": [
+        "skill"
+      ],
+      "polarity": "positive",
+      "referenceMax": 3,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "melee_skill_level",
+      "templates": {
+        "en": [],
+        "ko": [
+          "모든 근접 스킬 레벨 +#"
+        ]
+      },
+      "applicableSlots": [
+        "mace1",
+        "mace2",
+        "quarterstaff",
+        "spear",
+        "amulet",
+        "gloves"
+      ],
+      "tags": [
+        "skill"
+      ],
+      "polarity": "positive",
+      "referenceMax": 3,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "attack_skill_level",
+      "templates": {
+        "en": [],
+        "ko": [
+          "모든 공격 스킬 레벨 +#"
+        ]
+      },
+      "applicableSlots": [
+        "bow",
+        "crossbow",
+        "mace1",
+        "mace2",
+        "quarterstaff",
+        "spear",
+        "quiver",
+        "amulet"
+      ],
+      "tags": [
+        "skill"
+      ],
+      "polarity": "positive",
+      "referenceMax": 3,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "spell_skill_level",
+      "templates": {
+        "en": [],
+        "ko": [
+          "모든 주문 스킬 레벨 +#"
+        ]
+      },
+      "applicableSlots": [
+        "wand",
+        "staff",
+        "sceptre",
+        "focus",
+        "amulet"
+      ],
+      "tags": [
+        "skill"
+      ],
+      "polarity": "positive",
+      "referenceMax": 3,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "fire_spell_level",
+      "templates": {
+        "en": [],
+        "ko": [
+          "모든 화염 주문 스킬 레벨 +#"
+        ]
+      },
+      "applicableSlots": [
+        "wand",
+        "staff",
+        "sceptre",
+        "focus"
+      ],
+      "tags": [
+        "skill"
+      ],
+      "polarity": "positive",
+      "referenceMax": 4,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "cold_spell_level",
+      "templates": {
+        "en": [],
+        "ko": [
+          "모든 냉기 주문 스킬 레벨 +#"
+        ]
+      },
+      "applicableSlots": [
+        "wand",
+        "staff",
+        "sceptre",
+        "focus"
+      ],
+      "tags": [
+        "skill"
+      ],
+      "polarity": "positive",
+      "referenceMax": 4,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "lightning_spell_level",
+      "templates": {
+        "en": [],
+        "ko": [
+          "모든 번개 주문 스킬 레벨 +#"
+        ]
+      },
+      "applicableSlots": [
+        "wand",
+        "staff",
+        "sceptre",
+        "focus"
+      ],
+      "tags": [
+        "skill"
+      ],
+      "polarity": "positive",
+      "referenceMax": 4,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "minion_skill_level",
+      "templates": {
+        "en": [],
+        "ko": [
+          "모든 소환수 스킬 레벨 +#"
+        ]
+      },
+      "applicableSlots": [
+        "helmet",
+        "sceptre",
+        "amulet",
+        "focus"
+      ],
+      "tags": [
+        "skill",
+        "minion"
+      ],
+      "polarity": "positive",
+      "referenceMax": 3,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "spell_damage",
+      "templates": {
+        "en": [],
+        "ko": [
+          "주문 피해 #% 증가",
+          "주문 피해 #% 증폭"
+        ]
+      },
+      "applicableSlots": [
+        "wand",
+        "staff",
+        "sceptre",
+        "focus",
+        "amulet"
+      ],
+      "tags": [
+        "caster"
+      ],
+      "polarity": "positive",
+      "referenceMax": 80,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "increased_lightning_damage",
+      "templates": {
+        "en": [],
+        "ko": [
+          "번개 피해 #% 증가"
+        ]
+      },
+      "applicableSlots": [
+        "wand",
+        "staff",
+        "sceptre",
+        "focus",
+        "ring",
+        "amulet"
+      ],
+      "tags": [
+        "lightning"
+      ],
+      "polarity": "positive",
+      "referenceMax": 30,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "stun_threshold",
+      "templates": {
+        "en": [],
+        "ko": [
+          "기절 한계치 #% 증가"
+        ]
+      },
+      "applicableSlots": [
+        "belt",
+        "boots"
+      ],
+      "tags": [
+        "defence"
+      ],
+      "polarity": "positive",
+      "referenceMax": 30,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "charm_slots",
+      "templates": {
+        "en": [],
+        "ko": [
+          "호신부 슬롯 #개 보유",
+          "호신부 슬롯 +#개"
+        ]
+      },
+      "applicableSlots": [
+        "belt"
+      ],
+      "tags": [
+        "utility"
+      ],
+      "polarity": "positive",
+      "referenceMax": 3,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "flask_charges",
+      "templates": {
+        "en": [],
+        "ko": [
+          "플라스크 충전량 #% 증가"
+        ]
+      },
+      "applicableSlots": [
+        "belt"
+      ],
+      "tags": [
+        "flask"
+      ],
+      "polarity": "positive",
+      "referenceMax": 30,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "flask_life_recovery",
+      "templates": {
+        "en": [],
+        "ko": [
+          "플라스크로 회복하는 생명력 #% 증가"
+        ]
+      },
+      "applicableSlots": [
+        "belt"
+      ],
+      "tags": [
+        "flask"
+      ],
+      "polarity": "positive",
+      "referenceMax": 30,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "flask_mana_recovery",
+      "templates": {
+        "en": [],
+        "ko": [
+          "플라스크로 얻는 마나 회복 #% 증가"
+        ]
+      },
+      "applicableSlots": [
+        "belt"
+      ],
+      "tags": [
+        "flask"
+      ],
+      "polarity": "positive",
+      "referenceMax": 30,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "flask_charges_used",
+      "templates": {
+        "en": [],
+        "ko": [
+          "플라스크 충전 소모량 #% 감소"
+        ]
+      },
+      "applicableSlots": [
+        "belt"
+      ],
+      "tags": [
+        "flask"
+      ],
+      "polarity": "positive",
+      "referenceMax": 20,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "flask_charge_gain",
+      "templates": {
+        "en": [],
+        "ko": [
+          "플라스크가 1초마다 충전 #획득",
+          "플라스크가 1초마다 충전 # 획득"
+        ]
+      },
+      "applicableSlots": [
+        "belt"
+      ],
+      "tags": [
+        "flask"
+      ],
+      "polarity": "positive",
+      "referenceMax": 0.3,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "projectile_speed",
+      "templates": {
+        "en": [],
+        "ko": [
+          "투사체 속도 #% 증가"
+        ]
+      },
+      "applicableSlots": [
+        "bow",
+        "crossbow",
+        "quiver"
+      ],
+      "tags": [
+        "attack"
+      ],
+      "polarity": "positive",
+      "referenceMax": 40,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "mana_on_kill",
+      "templates": {
+        "en": [],
+        "ko": [
+          "처치한 적 하나당 마나 # 획득"
+        ]
+      },
+      "applicableSlots": [
+        "bow",
+        "crossbow",
+        "mace1",
+        "mace2",
+        "quarterstaff",
+        "spear",
+        "wand",
+        "staff",
+        "sceptre",
+        "gloves",
+        "quiver",
+        "ring"
+      ],
+      "tags": [
+        "mana"
+      ],
+      "polarity": "positive",
+      "referenceMax": 6,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "freeze_buildup",
+      "templates": {
+        "en": [],
+        "ko": [
+          "동결 축적 #% 증가"
+        ]
+      },
+      "applicableSlots": [
+        "wand",
+        "staff",
+        "sceptre",
+        "focus",
+        "bow",
+        "crossbow",
+        "mace1",
+        "mace2",
+        "quarterstaff",
+        "spear"
+      ],
+      "tags": [
+        "cold"
+      ],
+      "polarity": "positive",
+      "referenceMax": 60,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "light_radius",
+      "templates": {
+        "en": [],
+        "ko": [
+          "시야 반경 #% 증가"
+        ]
+      },
+      "applicableSlots": [
+        "bow",
+        "crossbow",
+        "mace1",
+        "mace2",
+        "quarterstaff",
+        "spear",
+        "ring",
+        "helmet"
+      ],
+      "tags": [
+        "utility"
+      ],
+      "polarity": "positive",
+      "referenceMax": 15,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
+    },
+    {
+      "canonicalStatId": "skill_move_penalty",
+      "templates": {
+        "en": [],
+        "ko": [
+          "이동 중 스킬 사용 시 적용되는 이동 속도 페널티 #% 감소"
+        ]
+      },
+      "applicableSlots": [
+        "bow",
+        "crossbow"
+      ],
+      "tags": [
+        "speed"
+      ],
+      "polarity": "positive",
+      "referenceMax": 15,
+      "sourceRef": "manual-heuristic-v0 (not game tier data)"
     }
   ]
 }
